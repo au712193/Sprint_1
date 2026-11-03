@@ -1,19 +1,36 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-using CommunityToolkit.Mvvm.ComponentModel;
-using SocketServer;
+using SystemMonitor;
+using System.ComponentModel;
+using Microsoft.Maui.Dispatching;
 
-namespace UI.ViewModel
+namespace SemesterProjekt.ViewModels
 {
-    public partial class MainViewModel : ObservableObject
+    public class MainViewModel : INotifyPropertyChanged
     {
-        [ObservableProperty]
-        private string currentSignal = "Ingen data";
+        private string _currentSignal = "Ingen data";
+
+        public string CurrentSignal
+        {
+            get => _currentSignal;
+            set
+            {
+                if (_currentSignal != value)
+                {
+                    _currentSignal = value;
+                    OnPropertyChanged(nameof(CurrentSignal));
+                }
+            }
+        }
+
+        private readonly SocketServer _server;
 
         public MainViewModel(SocketServer server)
         {
-            server.DataReceived += data =>
+            _server = server;
+
+            SocketServer.OnDataReceived += data =>
             {
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
@@ -21,7 +38,16 @@ namespace UI.ViewModel
                 });
             };
 
-            _ = server.StartAsync();
+            _ = _server.RunServer();
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        protected void OnPropertyChanged(string propertyName)
+        {
+            PropertyChanged?.Invoke(
+                this,
+                new PropertyChangedEventArgs(propertyName));
         }
     }
 }
