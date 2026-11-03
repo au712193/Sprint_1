@@ -1,24 +1,38 @@
-﻿namespace UI
+﻿namespace UI.Views;
+
+public partial class MainPage : ContentPage
 {
-    public partial class MainPage : ContentPage
+    private SystemMonitor.SocketServer _server;
+
+    public MainPage()
     {
-        int count = 0;
+        InitializeComponent();
 
-        public MainPage()
+        // 1. Modtag rå måledata fra C++ og vis dem i DataLabel
+        SystemMonitor.SocketServer.OnDataReceived += (data) =>
         {
-            InitializeComponent();
-        }
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                DataLabel.Text = data;
+            });
+        };
 
-        private void OnCounterClicked(object? sender, EventArgs e)
+        // 2. Modtag statusopdateringer og vis dem i StatusLabel
+        SystemMonitor.SocketServer.OnStatusChanged += (status) =>
         {
-            count++;
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                StatusLabel.Text = status;
+            });
+        };
+    }
 
-            if (count == 1)
-                CounterBtn.Text = $"Clicked {count} time";
-            else
-                CounterBtn.Text = $"Clicked {count} times";
+    private void OnStartServerClicked(object sender, EventArgs e)
+    {
+        StartServerBtn.IsEnabled = false;
+        StartServerBtn.Text = "Server kører på port 2000";
 
-            SemanticScreenReader.Announce(CounterBtn.Text);
-        }
+        _server = new SystemMonitor.SocketServer();
+        _server.RunServer();
     }
 }
