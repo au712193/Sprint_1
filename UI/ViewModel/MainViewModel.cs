@@ -1,15 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using SystemMonitor;
-using System.ComponentModel;
+﻿using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using Microsoft.Maui.Dispatching;
+using SystemMonitor;
 
 namespace SemesterProjekt.ViewModels
 {
     public class MainViewModel : INotifyPropertyChanged
     {
+        private readonly SocketServer _server;
         private string _currentSignal = "Ingen data";
+        private string _serverStatus = "Server starter...";
 
         public string CurrentSignal
         {
@@ -19,18 +19,30 @@ namespace SemesterProjekt.ViewModels
                 if (_currentSignal != value)
                 {
                     _currentSignal = value;
-                    OnPropertyChanged(nameof(CurrentSignal));
+                    OnPropertyChanged();
                 }
             }
         }
 
-        private readonly SocketServer _server;
+        public string ServerStatus
+        {
+            get => _serverStatus;
+            set
+            {
+                if (_serverStatus != value)
+                {
+                    _serverStatus = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
 
         public MainViewModel(SocketServer server)
         {
             _server = server;
 
-            SocketServer.OnDataReceived += data =>
+            // Lyt på serverens events og opdater UI via MainThread
+            _server.OnDataReceived += (data) =>
             {
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
@@ -38,17 +50,22 @@ namespace SemesterProjekt.ViewModels
                 });
             };
 
-            _ = _server.RunServer();
+            _server.OnStatusChanged += (status) =>
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    ServerStatus = status;
+                });
+            };
+
+            // Start socket serveren
+            _server.RunServer();
         }
 
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        protected void OnPropertyChanged(string propertyName)
+        public event PropertyChangedEventHandler PropertyChanged;
+        protected void OnPropertyChanged([CallerMemberName] string propertyName = null)
         {
-            PropertyChanged?.Invoke(
-                this,
-                new PropertyChangedEventArgs(propertyName));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
     }
 }
-

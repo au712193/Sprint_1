@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -9,9 +8,9 @@ namespace SystemMonitor
 {
     public class SocketServer
     {
-        // Event som MAUI lytter på, når ny data modtages
-        public static event Action<string> OnDataReceived;
-        public static event Action<string> OnStatusChanged;
+        // Instans-events
+        public event Action<string> OnDataReceived;
+        public event Action<string> OnStatusChanged;
 
         public void RunServer()
         {
@@ -26,27 +25,23 @@ namespace SystemMonitor
                     listener.Bind(ipEndPoint);
                     listener.Listen(5);
 
-                    OnStatusChanged?.Invoke("Venter på forbindelse fra WristBand...");
+                    OnStatusChanged?.Invoke("Venter på forbindelse...");
 
-                    // Venter på at C++ klienten forbinder
                     Socket handler = listener.Accept();
-                    OnStatusChanged?.Invoke("C++ Klient forbundet!");
+                    OnStatusChanged?.Invoke("Klient forbundet!");
 
                     byte[] buffer = new byte[1024];
 
                     while (handler.Connected)
                     {
-                        int numberOfBytesReceived = handler.Receive(buffer, SocketFlags.None);
-                        if (numberOfBytesReceived == 0) break; // Forbindelsen blev lukket
+                        int bytesRead = handler.Receive(buffer, SocketFlags.None);
+                        if (bytesRead == 0) break;
 
-                        string receivedData = Encoding.UTF8.GetString(buffer, 0, numberOfBytesReceived);
-
-                        // Skyd den modtagne streng videre til MAUI
+                        string receivedData = Encoding.UTF8.GetString(buffer, 0, bytesRead);
                         OnDataReceived?.Invoke(receivedData.Trim());
 
-                        // Send "ACK" svar retur til C++
-                        string reply = "ACK";
-                        byte[] replyBytes = Encoding.UTF8.GetBytes(reply);
+                        // Send ACK retur
+                        byte[] replyBytes = Encoding.UTF8.GetBytes("ACK");
                         handler.Send(replyBytes, SocketFlags.None);
                     }
 
