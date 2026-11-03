@@ -1,4 +1,6 @@
-﻿namespace UI.Views;
+﻿using SystemMonitor;
+
+namespace UI.Views; // Sørg for at der står UI.Views her!
 
 public partial class MainPage : ContentPage
 {
@@ -8,7 +10,6 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
 
-        // 1. Modtag rå måledata fra C++ og vis dem i DataLabel
         SystemMonitor.SocketServer.OnDataReceived += (data) =>
         {
             MainThread.BeginInvokeOnMainThread(() =>
@@ -17,7 +18,6 @@ public partial class MainPage : ContentPage
             });
         };
 
-        // 2. Modtag statusopdateringer og vis dem i StatusLabel
         SystemMonitor.SocketServer.OnStatusChanged += (status) =>
         {
             MainThread.BeginInvokeOnMainThread(() =>
