@@ -29,7 +29,7 @@ int main() {
 	sockaddr_in serverAddr; // Struktur til at holde serverens adresse
 	serverAddr.sin_family = AF_INET; // Angiv adressefamilie (IPv4)
 	serverAddr.sin_port = htons(2000); // Angiv portnummer (2000) i netværksbyteorden
-	inet_pton(AF_INET, "127.0.0.1", &serverAddr.sin_addr); // Konverter IP-adressen fra tekst til binær form
+	inet_pton(AF_INET, "10.133.45.127", &serverAddr.sin_addr); // Konverter IP-adressen fra tekst til binær form
 
 	std::cout << "Forbinder til C# SocketServer paa port 2000...\n"; // Udskriv en besked om, at vi forsøger at forbinde
 	if (connect(sock, (sockaddr*)&serverAddr, sizeof(serverAddr)) == SOCKET_ERROR) { // Forsøg at forbinde til serveren og tjek for fejl
