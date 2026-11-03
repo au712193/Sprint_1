@@ -1,34 +1,29 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="UI.Views.MainPage">
+             xmlns:vm="clr-namespace:SemesterProjekt.ViewModels"
+             x:Class="UI.Views.MainPage"
+             x:DataType="vm:MainViewModel">
 
     <ScrollView>
-        <VerticalStackLayout Spacing="25" Padding="30" VerticalOptions="Center">
+        <VerticalStackLayout Spacing="20" Padding="30" VerticalOptions="Center">
 
             <Label Text="WristBand Monitor"
                    FontSize="28"
-                   HorizontalOptions="Center"
-                   FontAttributes="Bold" />
+                   FontAttributes="Bold"
+                   HorizontalOptions="Center" />
 
-            <Label x:Name="StatusLabel"
-                   Text="Server ikke startet endnu"
-                   FontSize="16"
+            <Label Text="{Binding ServerStatus}"
+                   FontSize="14"
                    TextColor="Gray"
                    HorizontalOptions="Center" />
 
             <Border Stroke="DarkGray" StrokeThickness="2" Padding="20" HorizontalOptions="Center">
-                <Label x:Name="DataLabel"
-                       Text="Afventer data fra C++..."
-                       FontSize="22"
+                <Label Text="{Binding CurrentSignal}"
+                       FontSize="24"
                        FontAttributes="Bold"
                        HorizontalOptions="Center" />
             </Border>
-
-            <Button x:Name="StartServerBtn"
-                    Text="Start Socket Server"
-                    Clicked="OnStartServerClicked"
-                    HorizontalOptions="Center" />
 
         </VerticalStackLayout>
     </ScrollView>
