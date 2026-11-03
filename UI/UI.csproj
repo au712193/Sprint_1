@@ -71,9 +71,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <Folder Include="Model\" />
-	  <Folder Include="Views\" />
-	  <Folder Include="ViewModel\" />
+	  <Folder Include="Services\" />
 	</ItemGroup>
 
 </Project>
