@@ -1,4 +1,4 @@
-hw_timer_t* timer = NULL;
+/*hw_timer_t* timer = NULL;
 
 #define number_of_channels 1 
 
@@ -61,8 +61,4 @@ void loop() {
     delay(10); // just to make sure that loop does something 
 
 }
-
-
-
-
-
+*/
