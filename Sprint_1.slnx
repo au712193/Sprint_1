@@ -7,5 +7,5 @@
   <Project Path="Semesterproj/Semesterproj.csproj" />
   <Project Path="SystemMonitor/SystemMonitor.csproj" />
   <Project Path="UI/UI.csproj" />
-  <Project Path="WristBand/WristBand.vcxproj" />
+  <Project Path="WristBand/WristBand.vcxproj" Id="0f48936e-4696-40b6-ae69-b161356cf7ec" />
 </Solution>
