@@ -7,5 +7,4 @@
   <Project Path="BusinessLogic/BusinessLogic.csproj" Id="3dba2d49-3f8d-48c9-aebd-af11bc72db47" />
   <Project Path="DataAccess/DataAccess.csproj" Id="12a21a8c-6916-4458-8b96-f44fdf3cbeac" />
   <Project Path="PresentationLayer/PresentationLayer.csproj" Id="a906d3d8-2856-4d2c-a521-12a115d4e203" />
-  <Project Path="WristBand/WristBand.vcxproj" Id="0f48936e-4696-40b6-ae69-b161356cf7ec" />
 </Solution>
