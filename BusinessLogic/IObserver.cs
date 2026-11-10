@@ -2,9 +2,9 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace BusinessLogic
+namespace BusinessLogic;
+
+public interface IObserver
 {
-    internal interface IObserver
-    {
-    }
+    void Update(string status, double prv);
 }

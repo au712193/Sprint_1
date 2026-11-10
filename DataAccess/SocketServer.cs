@@ -79,9 +79,6 @@ namespace DataAccess
 
                     string receivedText = Encoding.UTF8.GetString(buffer, 0, bytesRead).Trim(); // Konverterer de modtagne bytes til en streng og fjerner eventuelle whitespace-tegn
 
-                    // Send bekræftelse retur jf. diagram og pensum
-                    Send(); // Sender en "ACK" tilbage til klienten for at bekræfte modtagelsen af data
-
                     // Parse PRV-værdien (uanset om den sendes som "62.4" eller indeholder komma/punktum)
                     if (double.TryParse(receivedText, NumberStyles.Any, CultureInfo.InvariantCulture, out double prvValue)) // Forsøger at konvertere den modtagne tekst til en double-værdi
                     {
@@ -95,21 +92,7 @@ namespace DataAccess
             }
         }
 
-        public void Send() // Metode til at sende en bekræftelse ("ACK") tilbage til klienten (ESP32) efter modtagelse af data
-        {
-            try // Forsøger at sende en "ACK" tilbage til klienten
-            {
-                if (_clientHandler != null && _clientHandler.Connected) // Kontrollerer, om klienten er forbundet, før der sendes data
-                {
-                    byte[] ackBytes = Encoding.UTF8.GetBytes("ACK\n"); // Konverterer "ACK" til bytes, som kan sendes over socketen
-                    _clientHandler.Send(ackBytes, SocketFlags.None); // Sender "ACK" tilbage til klienten for at bekræfte modtagelsen af data
-                }
-            }
-            catch (SocketException) // Håndterer socket-fejl, f.eks. hvis klienten afbryder forbindelsen under send
-            {
-                // Ignoreres eller logges ved afbrydelse
-            }
-        }
+  
 
         public void Stop() // Metode til at stoppe serveren og lukke forbindelser
         {
