@@ -6,9 +6,10 @@ namespace BusinessLogic
 {
     public interface IAlarm
     {
-        DateTime timestamp { get; set; }
-
-        void send()
+        DateTime Timestamp { get; set; }
+        string Message { get; set; }
+        bool IsActive { get; }
+        void Send()
         {
 
         }
