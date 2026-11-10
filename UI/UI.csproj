@@ -74,8 +74,4 @@
 	  <Folder Include="Services\" />
 	</ItemGroup>
 
-	<ItemGroup>
-	  <ProjectReference Include="..\SystemMonitor\SystemMonitor.csproj" />
-	</ItemGroup>
-
 </Project>
