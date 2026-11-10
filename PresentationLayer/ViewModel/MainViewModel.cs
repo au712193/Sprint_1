@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Microsoft.Maui.Dispatching;
-using SystemMonitor;
+using BusinessLogic;
 
 namespace SemesterProjekt.ViewModels
 {
