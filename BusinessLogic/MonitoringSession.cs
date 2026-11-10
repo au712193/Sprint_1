@@ -1,5 +1,4 @@
-﻿using BusinessLogic.BusinessLogic;
-using DataAccess;
+﻿using DataAccess;
 using System.Collections.Generic;
 
 namespace BusinessLogic
@@ -18,7 +17,7 @@ namespace BusinessLogic
         {
             _socketServer = socketServer;
 
-            _prvAnalysis = new PRVAnalysis(20);
+            _prvAnalysis = new PRVAnalysis(20); //tager en threshold på 20
 
             _socketServer.DataReceived += HandleIncomingData;
         }
