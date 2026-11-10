@@ -1,6 +1,4 @@
-﻿using SystemMonitor;
-using SemesterProjekt.ViewModels;
-using PresentationLayer.ViewModel;
+﻿using PresentationLayer.ViewModel;
 using BusinessLogic;
 
 namespace PresentationLayer.Views;

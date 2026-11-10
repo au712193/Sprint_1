@@ -33,7 +33,7 @@ namespace PresentationLayer.ViewModel
         }
 
         // Realisering af IObserver-kontrakten fra BusinessLogic
-        public void update(string status, double prv) // Metode, der implementerer IObserver-interface og opdaterer ViewModel-egenskaber baseret på statusændringer fra MonitoringSession
+        public void Update(string status, double prv) // Metode, der implementerer IObserver-interface og opdaterer ViewModel-egenskaber baseret på statusændringer fra MonitoringSession
         {
             // Da data modtages på en baggrundstråd, skal MAUI GUI opdateres via MainThread
             if (MainThread.IsMainThread) // Tjekker, om vi allerede er på hovedtråden, så vi kan opdatere UI'et direkte uden at bruge MainThread
