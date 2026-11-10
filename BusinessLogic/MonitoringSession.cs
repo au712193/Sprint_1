@@ -13,6 +13,15 @@ namespace BusinessLogic
 
         private string _status = "Normal";
 
+        // 1. Parameterløs constructor til PresentationLayer (3-lags arkitektur)
+        public MonitoringSession()
+        {
+            _socketServer = new SocketServer();
+            _prvAnalysis = new PRVAnalysis(20);
+            _socketServer.DataReceived += HandleIncomingData;
+            _socketServer.Connect(); // Starter baggrundstråden i DataAccess
+        }
+
         public MonitoringSession(SocketServer socketServer)
         {
             _socketServer = socketServer;
