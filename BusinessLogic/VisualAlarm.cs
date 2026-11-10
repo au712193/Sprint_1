@@ -4,14 +4,23 @@ using System.Text;
 
 namespace BusinessLogic
 {
-    public class ViusualAlarm : IAlarm
+    public class VisualAlarm : IAlarm
     {
-        public DateTime timestamp {  get; set; }
+        public DateTime Timestamp {  get; set; }
+        public string Message { get; set; }
         public int Brightness { get; set; }
-        
-        public void send()
-        {
+        public bool IsActive { get; set; }
 
+        public VisualAlarm(string message, int brightness) 
+        {
+            Message = message;
+            Brightness = brightness;
+        }
+        
+        public void Send()
+        {
+            Timestamp = DateTime.Now;
+            IsActive = true;
         }
     }
 }
