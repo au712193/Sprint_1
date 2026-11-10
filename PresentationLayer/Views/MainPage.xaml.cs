@@ -9,7 +9,7 @@ public partial class MainPage : ContentPage
 {
     private readonly SocketServer _serverSocket;
     private readonly MonitoringSession _session;
-    private readonly MonitoringViewModel _viewModel;
+    private readonly MainViewModel _viewModel;
 
     public MainPage()
     {
@@ -20,7 +20,7 @@ public partial class MainPage : ContentPage
         _session = new MonitoringSession(_serverSocket);
 
         // 2. Initialisering af ViewModel
-        _viewModel = new MonitoringViewModel();
+        _viewModel = new MainViewModel();
 
         // 3. Observer-mønster: ViewModel tilmelder sig MonitoringSession
         _session.Attach(_viewModel);
