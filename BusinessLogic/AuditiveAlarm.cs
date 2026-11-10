@@ -4,7 +4,14 @@ using System.Text;
 
 namespace BusinessLogic
 {
-    internal interface AuditiveAlarm
+    public class AuditiveAlarm
     {
+        public DateTime Timestamp { get; set; }
+        public string Sound {  get; set; }
+
+        public void send()
+        {
+
+        }
     }
 }

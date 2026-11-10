@@ -4,7 +4,14 @@ using System.Text;
 
 namespace BusinessLogic
 {
-    internal interface VisualAlarm
+    public class ViusualAlarm : IAlarm
     {
+        public DateTime timestamp {  get; set; }
+        public int Brightness { get; set; }
+        
+        public void send()
+        {
+
+        }
     }
 }

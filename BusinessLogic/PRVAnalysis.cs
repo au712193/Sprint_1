@@ -4,7 +4,16 @@ using System.Text;
 
 namespace BusinessLogic
 {
-    internal class PRVAnalysis
+    public class PRVAnalysis
     {
+        public void calculatePRV()
+        {
+
+        }
+
+        public void detectDeviation()
+        {
+
+        }
     }
 }

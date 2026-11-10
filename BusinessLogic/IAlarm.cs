@@ -4,7 +4,13 @@ using System.Text;
 
 namespace BusinessLogic
 {
-    internal interface IAlarm
+    public interface IAlarm
     {
+        DateTime timestamp { get; set; }
+
+        void send()
+        {
+
+        }
     }
 }
