@@ -6,5 +6,5 @@ namespace BusinessLogic;
 
 public interface IObserver
 {
-    void Update(string status, double prv);
+    void update(string status, double prv);
 }
