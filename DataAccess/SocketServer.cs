@@ -79,10 +79,18 @@ namespace DataAccess
 
                     string receivedText = Encoding.UTF8.GetString(buffer, 0, bytesRead).Trim(); // Konverterer de modtagne bytes til en streng og fjerner eventuelle whitespace-tegn
 
-                    // Parse PRV-værdien (uanset om den sendes som "62.4" eller indeholder komma/punktum)
-                    if (double.TryParse(receivedText, NumberStyles.Any, CultureInfo.InvariantCulture, out double prvValue)) // Forsøger at konvertere den modtagne tekst til en double-værdi
+                    string[] values = receivedText.Split(';');
+
+                    if (values.Length == 2)
                     {
-                        DataReceived?.Invoke(prvValue); // Informerer om den modtagne PRV-værdi via eventet
+                        long time = long.Parse(values[0]);
+
+                        double voltage = double.Parse(
+                            values[1],
+                            CultureInfo.InvariantCulture);
+
+                        Console.WriteLine(
+                            $"Tid: {time}, Volt: {voltage}");
                     }
                 }
                 catch (SocketException) // Håndterer socket-fejl, f.eks. hvis klienten afbryder forbindelsen
