@@ -26,7 +26,7 @@ namespace BusinessLogic
             );
         }
 
-        public double CalculatePRV(List<int> rrIntervals)
+        public double CalculatePRV(List<int> ppIntervals)
         {
             // midlertidig placeholder
             return 0;
