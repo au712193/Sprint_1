@@ -66,41 +66,34 @@ namespace DataAccess
             }
         }
 
-        public void Receive() // Metode til at modtage data fra den forbundne klient (ESP32)
+        public void Receive()
         {
-            byte[] buffer = new byte[1024]; // Buffer til at modtage data fra klienten
+            if (_clientHandler == null) return;
 
-            while (_isRunning && _clientHandler != null && _clientHandler.Connected) // Fortsætter med at modtage data, så længe serveren kører, og klienten er forbundet
+            try
             {
-                try // Forsøger at modtage data fra klienten
+                using var stream = new NetworkStream(_clientHandler, ownsSocket: false);
+                using var reader = new StreamReader(stream, Encoding.UTF8);
+
+                while (_isRunning && _clientHandler.Connected)
                 {
-                    int bytesRead = _clientHandler.Receive(buffer, SocketFlags.None); // Blokerer tråden, indtil data modtages fra klienten
-                    if (bytesRead == 0) break; // Forbindelsen lukket fra klientsiden
+                    string? line = reader.ReadLine(); // Læser én "Tid,Volt"-linje ad gangen
+                    if (line == null) break;
 
-                    string receivedText = Encoding.UTF8.GetString(buffer, 0, bytesRead).Trim(); // Konverterer de modtagne bytes til en streng og fjerner eventuelle whitespace-tegn
-
-                    string[] values = receivedText.Split(';');
-
-                    if (values.Length == 2)
+                    string[] values = line.Trim().Split(',');
+                    if (values.Length == 2 &&
+                        long.TryParse(values[0].Trim(), out long time) &&
+                        double.TryParse(values[1].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double voltage))
                     {
-                        long time = long.Parse(values[0]);
-
-                        double voltage = double.Parse(
-                            values[1],
-                            CultureInfo.InvariantCulture);
-
-                        Console.WriteLine(
-                            $"Tid: {time}, Volt: {voltage}");
-
+                        Console.WriteLine($"Tid: {time}, Volt: {voltage}");
                         DataReceived?.Invoke(time, voltage);
                     }
                 }
-                catch (SocketException) // Håndterer socket-fejl, f.eks. hvis klienten afbryder forbindelsen
-                {
-                    break; // Netværksfejl eller abrupt afbrydelse
-                }
             }
+            catch (IOException) { }
+            catch (SocketException) { }
         }
+     
 
         public void Stop() // Metode til at stoppe serveren og lukke forbindelser
         {

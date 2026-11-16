@@ -49,6 +49,8 @@ namespace BusinessLogic
             Console.WriteLine(
                 $"Monitoringssession modtager Tid: {time}, Volt: {voltage}");
 
+            CheckThreshold(voltage); // Kalder metoden til at tjekke om PRV er under threshold
+
             // Her skal peakdetektion og PRV-beregning senere ligge
         }
 
