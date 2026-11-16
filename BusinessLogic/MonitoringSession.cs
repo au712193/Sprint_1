@@ -46,7 +46,7 @@ namespace BusinessLogic
 
         private void HandleIncomingData(long time, double voltage)
         {
-            Console.WriteLine(
+            System.Diagnostics.Debug.WriteLine(
                 $"Monitoringssession modtager Tid: {time}, Volt: {voltage}");
 
             CheckThreshold(voltage); // Kalder metoden til at tjekke om PRV er under threshold
