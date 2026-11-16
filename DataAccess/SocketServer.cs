@@ -14,7 +14,7 @@ namespace DataAccess
         private Thread? _serverThread; // Baggrundstråd til at lytte efter klientforbindelser
         private bool _isRunning; // Flag til at indikere, om serveren kører
 
-        public event Action<double> DataReceived; // Event til at informere om modtagne data (PRV-værdier)
+        public event Action<long, double> DataReceived; // Event til at informere om modtagne data (PRV-værdier)
         public event Action<string> StatusChanged; // Event til at informere om statusændringer (f.eks. klientforbindelse, fejl)
 
         public void Connect() // Metode til at starte serveren og lytte efter klientforbindelser
@@ -91,6 +91,8 @@ namespace DataAccess
 
                         Console.WriteLine(
                             $"Tid: {time}, Volt: {voltage}");
+
+                        DataReceived?.Invoke(time, voltage);
                     }
                 }
                 catch (SocketException) // Håndterer socket-fejl, f.eks. hvis klienten afbryder forbindelsen
@@ -99,8 +101,6 @@ namespace DataAccess
                 }
             }
         }
-
-  
 
         public void Stop() // Metode til at stoppe serveren og lukke forbindelser
         {

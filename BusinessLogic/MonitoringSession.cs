@@ -44,9 +44,12 @@ namespace BusinessLogic
             _observers.Remove(observer);
         }
 
-        private void HandleIncomingData(double prv)
+        private void HandleIncomingData(long time, double voltage)
         {
-            CheckThreshold(prv);
+            Console.WriteLine(
+                $"Monitoringssession modtager Tid: {time}, Volt: {voltage}");
+
+            // Her skal peakdetektion og PRV-beregning senere ligge
         }
 
         public void CheckThreshold(double prv)
