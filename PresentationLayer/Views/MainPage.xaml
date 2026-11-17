@@ -1,62 +1,311 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="PresentationLayer.Views.MainPage"
-             Title="Patientovervågning"
-             BackgroundColor="#1B1D22">
 
-    <ScrollView>
-        <VerticalStackLayout Spacing="25" Padding="30" VerticalOptions="Center">
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:PresentationLayer.ViewModel"
+    x:Class="PresentationLayer.Views.MainPage"
+    x:DataType="vm:MainViewModel"
+    Title="Patientovervågning"
+    BackgroundColor="#F6F6F6">
 
-            <Label Text="Live PRV Overvågning"
-                   FontSize="26"
-                   FontAttributes="Bold"
-                   TextColor="White"
-                   HorizontalOptions="Center" />
+    <ContentPage.Resources>
 
-            <!-- Boks til visning af aktuel PRV -->
-            <Border Stroke="#3A3D46" 
-                    StrokeThickness="2" 
-                    BackgroundColor="#242730" 
-                    Padding="25">
-                <Border.StrokeShape>
-                    <RoundRectangle CornerRadius="12" />
-                </Border.StrokeShape>
-                <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
-                    <Label Text="AKTUEL PRV" 
-                           TextColor="#A0A5B5" 
-                           FontSize="14" 
-                           HorizontalOptions="Center" />
-                    <!-- Bemærk {}{0:F1} escaping -->
-                    <Label Text="{Binding currentPRV, StringFormat='{}{0:F1} ms'}"
-                           TextColor="#4EE44E"
-                           FontSize="48"
-                           FontAttributes="Bold"
-                           HorizontalOptions="Center" />
+        <Style
+            x:Key="TableHeaderStyle"
+            TargetType="Label">
+
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="#5E697A" />
+            <Setter Property="VerticalOptions" Value="Center" />
+
+        </Style>
+
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="75,*">
+
+        <!-- Topbjælke -->
+        <Grid
+            Grid.Row="0"
+            Padding="28,0"
+            BackgroundColor="#1D2632"
+            ColumnDefinitions="*,Auto">
+
+            <Label
+                Grid.Column="0"
+                Text="{Binding DepartmentName}"
+                FontSize="23"
+                FontAttributes="Bold"
+                TextColor="White"
+                VerticalOptions="Center" />
+
+            <Label
+                Grid.Column="1"
+                Text="{Binding LoginText}"
+                FontSize="14"
+                TextColor="#E1E4E9"
+                VerticalOptions="Center" />
+
+        </Grid>
+
+        <Grid
+            Grid.Row="1"
+            Padding="26,18,26,28"
+            RowDefinitions="Auto,Auto,*"
+            RowSpacing="12">
+
+            <!-- Titel og antal devices -->
+            <Grid
+                Grid.Row="0"
+                ColumnDefinitions="*,350,*">
+
+                <Label
+                    Grid.Column="0"
+                    Text="Stuer"
+                    FontSize="18"
+                    FontAttributes="Bold"
+                    TextColor="#22262D"
+                    VerticalOptions="Center" />
+
+                <VerticalStackLayout
+                    Grid.Column="1"
+                    Spacing="3">
+
+                    <Label
+                        Text="{Binding ActiveDeviceCount,
+                            StringFormat='Aktive devices: {0}'}"
+                        BackgroundColor="#4C6324"
+                        TextColor="White"
+                        FontAttributes="Bold"
+                        HorizontalTextAlignment="End"
+                        Padding="8,3" />
+
+                    <Label
+                        Text="{Binding InactiveDeviceCount,
+                            StringFormat='Inaktive devices: {0}'}"
+                        BackgroundColor="#929292"
+                        TextColor="White"
+                        FontAttributes="Bold"
+                        HorizontalTextAlignment="End"
+                        Padding="8,3" />
+
                 </VerticalStackLayout>
+
+            </Grid>
+
+            <!-- Tabeloverskrift -->
+            <Border
+                Grid.Row="1"
+                BackgroundColor="#ECEFF2"
+                Stroke="#DCE0E5"
+                StrokeThickness="1"
+                Padding="18,13">
+
+                <Grid
+                    ColumnDefinitions="90,1.8*,2.6*,1.6*,1.5*,110"
+                    ColumnSpacing="14">
+
+                    <Label Grid.Column="0"
+                           Text="STUE"
+                           Style="{StaticResource TableHeaderStyle}" />
+
+                    <Label Grid.Column="1"
+                           Text="PATIENT"
+                           Style="{StaticResource TableHeaderStyle}" />
+
+                    <Label Grid.Column="2"
+                           Text="FORBINDELSE"
+                           Style="{StaticResource TableHeaderStyle}" />
+
+                    <Label Grid.Column="3"
+                           Text="ALARM"
+                           Style="{StaticResource TableHeaderStyle}" />
+
+                    <Label Grid.Column="4"
+                           Text="KVITTERET"
+                           Style="{StaticResource TableHeaderStyle}" />
+
+                </Grid>
+
             </Border>
 
-            <!-- Statusvisning -->
-            <Border Stroke="#3A3D46" 
-                    StrokeThickness="2" 
-                    BackgroundColor="#242730" 
-                    Padding="15">
-                <Border.StrokeShape>
-                    <RoundRectangle CornerRadius="8" />
-                </Border.StrokeShape>
-                <HorizontalStackLayout HorizontalOptions="Center" Spacing="10">
-                    <Label Text="System Status:" 
-                           TextColor="#A0A5B5" 
-                           FontSize="16" 
-                           VerticalOptions="Center" />
-                    <Label Text="{Binding status}" 
-                           TextColor="White" 
-                           FontSize="18" 
-                           FontAttributes="Bold" 
-                           VerticalOptions="Center" />
-                </HorizontalStackLayout>
+            <!-- Stuer -->
+            <Border
+                Grid.Row="2"
+                Stroke="#DCE0E5"
+                StrokeThickness="1"
+                BackgroundColor="White">
+
+                <CollectionView
+                    ItemsSource="{Binding Rooms}"
+                    SelectionMode="None">
+
+                    <CollectionView.ItemTemplate>
+
+                        <DataTemplate
+                            x:DataType="vm:PatientRoomViewModel">
+
+                            <Grid
+                                Padding="18,10"
+                                MinimumHeightRequest="64"
+                                ColumnDefinitions="90,1.8*,2.6*,1.6*,1.5*,110"
+                                ColumnSpacing="14"
+                                BackgroundColor="{Binding RowBackgroundColor}">
+
+                                <!-- Stue -->
+                                <Label
+                                    Grid.Column="0"
+                                    Text="{Binding RoomNumber}"
+                                    FontSize="19"
+                                    FontAttributes="Bold"
+                                    TextColor="#242931"
+                                    VerticalOptions="Center" />
+
+                                <!-- Patient -->
+                                <VerticalStackLayout
+                                    Grid.Column="1"
+                                    Spacing="2"
+                                    VerticalOptions="Center">
+
+                                    <Label
+                                        Text="{Binding PatientName}"
+                                        FontSize="14"
+                                        FontAttributes="Bold"
+                                        TextColor="#282D35" />
+
+                                    <Label
+                                        Text="{Binding CurrentPrvText}"
+                                        FontSize="10"
+                                        TextColor="#737B87" />
+
+                                </VerticalStackLayout>
+
+                                <!-- Forbindelse -->
+                                <HorizontalStackLayout
+                                    Grid.Column="2"
+                                    Spacing="7"
+                                    VerticalOptions="Center">
+
+                                    <Label
+                                        Text="{Binding ConnectionSymbol}"
+                                        FontSize="16"
+                                        FontAttributes="Bold"
+                                        TextColor="{Binding ConnectionColor}" />
+
+                                    <Label
+                                        Text="{Binding ConnectionText}"
+                                        FontSize="14"
+                                        FontAttributes="Bold"
+                                        TextColor="{Binding ConnectionColor}" />
+
+                                </HorizontalStackLayout>
+
+                                <!-- Alarm -->
+                                <Border
+                                    Grid.Column="3"
+                                    Padding="14,7"
+                                    StrokeThickness="0"
+                                    HorizontalOptions="Start"
+                                    VerticalOptions="Center">
+
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="18" />
+                                    </Border.StrokeShape>
+
+                                    <Border.Triggers>
+
+                                        <DataTrigger
+                                            TargetType="Border"
+                                            Binding="{Binding HasAlarm}"
+                                            Value="True">
+
+                                            <Setter
+                                                Property="BackgroundColor"
+                                                Value="#C62828" />
+
+                                        </DataTrigger>
+
+                                    </Border.Triggers>
+
+                                    <Label
+                                        Text="{Binding AlarmText}"
+                                        FontSize="13"
+                                        FontAttributes="Bold">
+
+                                        <Label.Triggers>
+
+                                            <DataTrigger
+                                                TargetType="Label"
+                                                Binding="{Binding HasAlarm}"
+                                                Value="True">
+
+                                                <Setter
+                                                    Property="TextColor"
+                                                    Value="White" />
+
+                                            </DataTrigger>
+
+                                            <DataTrigger
+                                                TargetType="Label"
+                                                Binding="{Binding HasAlarm}"
+                                                Value="False">
+
+                                                <Setter
+                                                    Property="TextColor"
+                                                    Value="#69727F" />
+
+                                            </DataTrigger>
+
+                                        </Label.Triggers>
+
+                                    </Label>
+
+                                </Border>
+
+                                <!-- Kvitteret -->
+                                <Label
+                                    Grid.Column="4"
+                                    Text="{Binding AcknowledgementText}"
+                                    FontSize="14"
+                                    FontAttributes="Bold"
+                                    TextColor="{Binding AcknowledgementColor}"
+                                    VerticalOptions="Center" />
+
+                                <!-- Knap -->
+                                <Button
+                                    Grid.Column="5"
+                                    Text="{Binding ActionButtonText}"
+                                    Command="{Binding AlarmActionCommand}"
+                                    IsVisible="{Binding ShowActionButton}"
+                                    BackgroundColor="{Binding ActionButtonColor}"
+                                    TextColor="White"
+                                    FontAttributes="Bold"
+                                    CornerRadius="8"
+                                    Padding="10,7"
+                                    VerticalOptions="Center" />
+
+                                <!-- Skillelinje -->
+                                <BoxView
+                                    Grid.ColumnSpan="6"
+                                    VerticalOptions="End"
+                                    HeightRequest="1"
+                                    Color="#DDE1E6"
+                                    Margin="-18,0,-18,-10" />
+
+                            </Grid>
+
+                        </DataTemplate>
+
+                    </CollectionView.ItemTemplate>
+
+                </CollectionView>
+
             </Border>
 
-        </VerticalStackLayout>
-    </ScrollView>
+        </Grid>
+
+    </Grid>
+
 </ContentPage>
