@@ -6,11 +6,9 @@ namespace BusinessLogic
     public class MonitoringSession
     {
         private readonly List<IObserver> _observers = new();
-
+        private readonly PeakDetector _peakDetector = new();
         private readonly PRVAnalysis _prvAnalysis;
-
         private readonly SocketServer _socketServer;
-
         private string _status = "Normal";
 
         // 1. Parameterløs constructor til PresentationLayer (3-lags arkitektur)
@@ -46,12 +44,15 @@ namespace BusinessLogic
 
         private void HandleIncomingData(long time, double voltage)
         {
-            System.Diagnostics.Debug.WriteLine(
-                $"Monitoringssession modtager Tid: {time}, Volt: {voltage}");
+            var peak = _peakDetector.FindPeak(time, voltage);
 
-            CheckThreshold(voltage); // Kalder metoden til at tjekke om PRV er under threshold
+            if (peak.HasValue)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"Peak fundet -> Tid: {peak.Value.Time}, Volt: {peak.Value.Voltage}");
 
-            // Her skal peakdetektion og PRV-beregning senere ligge
+                Notify("Peak fundet", peak.Value.Voltage);
+            }
         }
 
         public void CheckThreshold(double prv)
