@@ -4,7 +4,10 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="BusinessLogic.Test/BusinessLogic.Test.csproj" Id="3d5ccd09-82fd-4bc3-a15f-9bfc1695ace3" />
   <Project Path="BusinessLogic/BusinessLogic.csproj" Id="3dba2d49-3f8d-48c9-aebd-af11bc72db47" />
   <Project Path="DataAccess/DataAccess.csproj" Id="12a21a8c-6916-4458-8b96-f44fdf3cbeac" />
-  <Project Path="PresentationLayer/PresentationLayer.csproj" Id="a906d3d8-2856-4d2c-a521-12a115d4e203" />
+  <Project Path="PresentationLayer/PresentationLayer.csproj" Id="a906d3d8-2856-4d2c-a521-12a115d4e203">
+    <Deploy Solution="Debug|Any CPU" />
+  </Project>
 </Solution>

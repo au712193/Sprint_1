@@ -11,63 +11,51 @@ namespace BusinessLogic
         private readonly SocketServer _socketServer;
         private string _status = "Normal";
 
-        // 1. Parameterløs constructor til PresentationLayer (3-lags arkitektur)
         public MonitoringSession()
         {
             _socketServer = new SocketServer();
             _prvAnalysis = new PRVAnalysis(20);
             _socketServer.DataReceived += HandleIncomingData;
-            _socketServer.Connect(); // Starter baggrundstråden i DataAccess
+            _socketServer.Connect();
         }
 
         public MonitoringSession(SocketServer socketServer)
         {
             _socketServer = socketServer;
-
-            _prvAnalysis = new PRVAnalysis(20); //tager en threshold på 20
-
+            _prvAnalysis = new PRVAnalysis(20);
             _socketServer.DataReceived += HandleIncomingData;
         }
 
         public void Attach(IObserver observer)
         {
             if (!_observers.Contains(observer))
-            {
                 _observers.Add(observer);
-            }
         }
 
-        public void Detach(IObserver observer)
-        {
-            _observers.Remove(observer);
-        }
+        public void Detach(IObserver observer) => _observers.Remove(observer);
 
-        private void HandleIncomingData(long time, double voltage)
+        public void HandleIncomingData(long sample, double amplitude)
         {
-            var peak = _peakDetector.FindPeak(time, voltage);
+            // 1. Find peak ud fra indkommende sample og amplitude
+            long? peakSample = _peakDetector.FindPeak(sample, amplitude);
 
-            if (peak.HasValue)
+            // 2. Når et peak er fundet: beregn peak-to-peak og opdater PRV (RMSSD)
+            if (peakSample.HasValue)
             {
-                System.Diagnostics.Debug.WriteLine(
-                    $"Peak fundet -> Tid: {peak.Value.Time}, Volt: {peak.Value.Voltage}");
+                double prv = _prvAnalysis.AddPeak(peakSample.Value);
 
-                Notify("Peak fundet", peak.Value.Voltage);
+                // Kræver mindst 3 peaks (2 PP-intervaller) før første RMSSD-værdi kan vises
+                if (prv > 0)
+                {
+                    CheckThreshold(prv);
+                }
             }
         }
 
         public void CheckThreshold(double prv)
         {
             _prvAnalysis.DetectDeviation(prv);
-
-            if (prv < _prvAnalysis.Threshold)
-            {
-                _status = "Alarm";
-            }
-            else
-            {
-                _status = "Normal";
-            }
-
+            _status = prv < _prvAnalysis.Threshold ? "Alarm" : "Normal";
             Notify(_status, prv);
         }
 
