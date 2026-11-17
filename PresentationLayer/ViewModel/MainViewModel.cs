@@ -1,65 +1,208 @@
 ﻿using Microsoft.Maui.ApplicationModel;
-using System;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using BusinessLogic;
 
-
 namespace PresentationLayer.ViewModel
 {
-
     public class MainViewModel : IObserver, INotifyPropertyChanged
     {
-        private string _status = "Normal"; // Property to hold the current status
-        private double _currentPRV = 0.0; // Property to hold the current PRV value
-        private bool _isAlarmTriggered = false; // Property to indicate if an alarm is triggered
+        private const int ConnectedRoomNumber = 2;
 
-        public string status // Property to hold the current status
-        {
-            get => _status; // PropertyChanged event for status
-            set { _status = value; OnPropertyChanged(); } // PropertyChanged event for status
-        }
+        private string _departmentName = "Afsnit [NAVN]";
+        private string _loggedInUser = "Afdelingslogin";
+        private string _currentTime = DateTime.Now.ToString("HH:mm");
 
-        public double currentPRV // Property to hold the current PRV value
+        public MainViewModel()
         {
-            get => _currentPRV; // PropertyChanged event for currentPRV
-            set { _currentPRV = value; OnPropertyChanged(); } // PropertyChanged event for currentPRV
-        }
-
-        public bool isAlarmTriggered // Property to indicate if an alarm is triggered
-        {
-            get => _isAlarmTriggered; // PropertyChanged event for isAlarmTriggered
-            set { _isAlarmTriggered = value; OnPropertyChanged(); } // PropertyChanged event for isAlarmTriggered
-        }
-
-        // Realisering af IObserver-kontrakten fra BusinessLogic
-        public void Update(string status, double prv) // Metode, der implementerer IObserver-interface og opdaterer ViewModel-egenskaber baseret på statusændringer fra MonitoringSession
-        {
-            // Da data modtages på en baggrundstråd, skal MAUI GUI opdateres via MainThread
-            if (MainThread.IsMainThread) // Tjekker, om vi allerede er på hovedtråden, så vi kan opdatere UI'et direkte uden at bruge MainThread
+            Rooms = new ObservableCollection<PatientRoomViewModel>
             {
-                SetValues(status, prv); // Hvis vi allerede er på hovedtråden, kan vi direkte opdatere ViewModel-egenskaberne
-            }
-            else // Hvis vi ikke er på hovedtråden, skal vi bruge MainThread til at opdatere UI'et
-            {
-                MainThread.BeginInvokeOnMainThread(() => // Sikrer, at UI-opdateringer sker på hovedtråden for at undgå trådproblemer
+                new PatientRoomViewModel(2)
                 {
-                    SetValues(status, prv); // Opdaterer ViewModel-egenskaberne på hovedtråden for at sikre trådsikkerhed og korrekt opdatering af UI'et
+                    PatientName = "Patient [NAVN]",
+                    IsConnected = true,
+                    CurrentPrv = 34.5,
+                    HasAlarm = true,
+                    IsAcknowledged = false
+                },
+
+                new PatientRoomViewModel(3)
+                {
+                    PatientName = "Patient [NAVN]",
+                    IsConnected = true,
+                    CurrentPrv = 38.2,
+                    HasAlarm = true,
+                    IsAcknowledged = true
+                },
+
+                new PatientRoomViewModel(4)
+                {
+                    PatientName = "Patient [NAVN]",
+                    IsConnected = false,
+                    ConnectionDetails = "siden 12:41"
+                },
+
+                new PatientRoomViewModel(1)
+                {
+                    PatientName = "Patient [NAVN]",
+                    IsConnected = true,
+                    CurrentPrv = 51.1
+                },
+
+                new PatientRoomViewModel(5)
+                {
+                    PatientName = "Patient [NAVN]",
+                    IsConnected = true,
+                    CurrentPrv = 46.8
+                },
+
+                new PatientRoomViewModel(6)
+                {
+                    PatientName = "Ledig stue",
+                    IsConnected = false,
+                    ConnectionDetails = "siden –"
+                }
+            };
+
+            foreach (PatientRoomViewModel room in Rooms)
+            {
+                room.PropertyChanged += OnRoomPropertyChanged;
+            }
+        }
+
+        public string DepartmentName
+        {
+            get => _departmentName;
+            set
+            {
+                if (_departmentName == value)
+                {
+                    return;
+                }
+
+                _departmentName = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public string LoggedInUser
+        {
+            get => _loggedInUser;
+            set
+            {
+                if (_loggedInUser == value)
+                {
+                    return;
+                }
+
+                _loggedInUser = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(LoginText));
+            }
+        }
+
+        public string CurrentTime
+        {
+            get => _currentTime;
+            set
+            {
+                if (_currentTime == value)
+                {
+                    return;
+                }
+
+                _currentTime = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(LoginText));
+            }
+        }
+
+        public string LoginText =>
+            $"Logget ind: {LoggedInUser} · {CurrentTime}";
+
+        public ObservableCollection<PatientRoomViewModel> Rooms
+        {
+            get;
+        }
+
+        public int ActiveDeviceCount =>
+            Rooms.Count(room =>
+                room.HasPatient && room.IsConnected);
+
+        public int InactiveDeviceCount =>
+            Rooms.Count(room => !room.IsConnected);
+
+        public void Update(string status, double prv)
+        {
+            if (MainThread.IsMainThread)
+            {
+                SetValues(status, prv);
+            }
+            else
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    SetValues(status, prv);
                 });
             }
         }
 
-        private void SetValues(string newStatus, double newPrv) // Hjælpefunktion til at opdatere ViewModel-egenskaberne baseret på statusændringer fra MonitoringSession
+        private void SetValues(
+            string newStatus,
+            double newPrv)
         {
-            status = newStatus; // Opdaterer status-egenskaben med den nye statusværdi
-            currentPRV = newPrv; // Opdaterer currentPRV-egenskaben med den nye PRV-værdi
-            isAlarmTriggered = (newStatus == "Alarm"); // Opdaterer isAlarmTriggered-egenskaben baseret på den nye statusværdi (true, hvis status er "Alarm", ellers false)
+            PatientRoomViewModel? room =
+                Rooms.FirstOrDefault(room =>
+                    room.RoomNumber == ConnectedRoomNumber);
+
+            if (room is null)
+            {
+                return;
+            }
+
+            room.CurrentPrv = newPrv;
+            room.IsConnected = true;
+            room.ConnectionDetails = string.Empty;
+
+            bool alarmTriggered =
+                newStatus.Equals(
+                    "Alarm",
+                    StringComparison.OrdinalIgnoreCase) ||
+                newStatus.Equals(
+                    "Tærskel overskredet",
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (alarmTriggered && !room.HasAlarm)
+            {
+                room.HasAlarm = true;
+                room.IsAcknowledged = false;
+            }
+
+            OnPropertyChanged(nameof(ActiveDeviceCount));
+            OnPropertyChanged(nameof(InactiveDeviceCount));
         }
 
-        public event PropertyChangedEventHandler? PropertyChanged; // Event, der bruges til at informere UI'et om ændringer i ViewModel-egenskaberne, så UI'et kan opdateres korrekt
-        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null) // Metode, der kaldes, når en ViewModel-egenskab ændres, og informerer UI'et om ændringen via PropertyChanged-eventet
+        private void OnRoomPropertyChanged(
+            object? sender,
+            PropertyChangedEventArgs e)
         {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName)); // Udløser PropertyChanged-eventet med navnet på den ændrede egenskab, så UI'et kan opdatere den tilsvarende visning
+            if (e.PropertyName ==
+                nameof(PatientRoomViewModel.IsConnected))
+            {
+                OnPropertyChanged(nameof(ActiveDeviceCount));
+                OnPropertyChanged(nameof(InactiveDeviceCount));
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        protected void OnPropertyChanged(
+            [CallerMemberName] string? propertyName = null)
+        {
+            PropertyChanged?.Invoke(
+                this,
+                new PropertyChangedEventArgs(propertyName));
         }
     }
 }

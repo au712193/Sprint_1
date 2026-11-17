@@ -1,5 +1,5 @@
-﻿using PresentationLayer.ViewModel;
-using BusinessLogic;
+﻿using BusinessLogic;
+using PresentationLayer.ViewModel;
 
 namespace PresentationLayer.Views;
 
@@ -12,14 +12,12 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
 
-        // 1. Initialiser kun BusinessLogic og ViewModel
-        _session = new MonitoringSession(); // MonitoringSession starter selv DataAccess op
         _viewModel = new MainViewModel();
+        _session = new MonitoringSession();
 
-        // 2. Observer Pattern: ViewModel tilmelder sig MonitoringSession
         _session.Attach(_viewModel);
 
-        // 3. MVVM: MainPage binder til ViewModel
         BindingContext = _viewModel;
     }
 }
+
