@@ -6,45 +6,71 @@ namespace BusinessLogic
     public class MonitoringSession
     {
         private readonly List<IObserver> _observers = new();
-        private readonly PeakDetector _peakDetector = new();
+
+        private readonly PeakDetector _peakDetector;
+
         private readonly PRVAnalysis _prvAnalysis;
+
         private readonly SocketServer _socketServer;
+
         private string _status = "Normal";
 
-        public MonitoringSession()
+        public MonitoringSession(double sampleRateHz = 500)
         {
             _socketServer = new SocketServer();
-            _prvAnalysis = new PRVAnalysis(20);
+
+            _peakDetector = new PeakDetector(sampleRateHz);
+
+            _prvAnalysis =
+                new PRVAnalysis(sampleRateHz, 20);
+
             _socketServer.DataReceived += HandleIncomingData;
+
             _socketServer.Connect();
         }
 
-        public MonitoringSession(SocketServer socketServer)
+        public MonitoringSession(
+            SocketServer socketServer,
+            double sampleRateHz = 500)
         {
             _socketServer = socketServer;
-            _prvAnalysis = new PRVAnalysis(20);
+
+            _peakDetector = new PeakDetector(sampleRateHz);
+
+            _prvAnalysis =
+                new PRVAnalysis(sampleRateHz, 20);
+
             _socketServer.DataReceived += HandleIncomingData;
         }
 
         public void Attach(IObserver observer)
         {
             if (!_observers.Contains(observer))
+            {
                 _observers.Add(observer);
+            }
         }
 
-        public void Detach(IObserver observer) => _observers.Remove(observer);
-
-        public void HandleIncomingData(long sample, double amplitude)
+        public void Detach(IObserver observer)
         {
-            // 1. Find peak ud fra indkommende sample og amplitude
-            long? peakSample = _peakDetector.FindPeak(sample, amplitude);
+            _observers.Remove(observer);
+        }
 
-            // 2. Når et peak er fundet: beregn peak-to-peak og opdater PRV (RMSSD)
+        public void HandleIncomingData(
+            long sample,
+            double amplitude)
+        {
+            long? peakSample =
+                _peakDetector.FindPeak(
+                    sample,
+                    amplitude);
+
             if (peakSample.HasValue)
             {
-                double prv = _prvAnalysis.AddPeak(peakSample.Value);
+                double prv =
+                    _prvAnalysis.AddPeak(
+                        peakSample.Value);
 
-                // Kræver mindst 3 peaks (2 PP-intervaller) før første RMSSD-værdi kan vises
                 if (prv > 0)
                 {
                     CheckThreshold(prv);
@@ -55,11 +81,18 @@ namespace BusinessLogic
         public void CheckThreshold(double prv)
         {
             _prvAnalysis.DetectDeviation(prv);
-            _status = prv < _prvAnalysis.Threshold ? "Alarm" : "Normal";
+
+            _status =
+                prv < _prvAnalysis.Threshold
+                    ? "Alarm"
+                    : "Normal";
+
             Notify(_status, prv);
         }
 
-        private void Notify(string status, double prv)
+        private void Notify(
+            string status,
+            double prv)
         {
             foreach (var observer in _observers)
             {
