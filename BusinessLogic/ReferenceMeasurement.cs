@@ -18,9 +18,9 @@ namespace BusinessLogic
 
         public bool IsRecording { get; private set; }
         public bool IsCompleted { get; private set; }
-        public double AveragePeakDistanceMs { get; private set; }
+        public double RmssdMs { get; private set; }
 
-        // Kaldes når optagelsen er færdig - giver gennemsnitlig peak-afstand i ms
+        // Kaldes når optagelsen er færdig - giver reference-RMSSD i ms
         public event Action<double>? ReferenceCompleted;
 
         public ReferenceMeasurement(
@@ -37,7 +37,7 @@ namespace BusinessLogic
         {
             _peakSamples.Clear();
             _firstSample = null;
-            AveragePeakDistanceMs = 0;
+            RmssdMs = 0;
             IsCompleted = false;
             IsRecording = true;
         }
@@ -63,12 +63,12 @@ namespace BusinessLogic
         private void Finish()
         {
             IsRecording = false;
-            AveragePeakDistanceMs = CalculateAverageDistanceMs();
+            RmssdMs = PRVAnalysis.CalculatePRV(GetValidIntervalsMs());   // RMSSD over hele perioden
             IsCompleted = true;
-            ReferenceCompleted?.Invoke(AveragePeakDistanceMs);
+            ReferenceCompleted?.Invoke(RmssdMs);
         }
 
-        private double CalculateAverageDistanceMs()
+        private List<double> GetValidIntervalsMs()
         {
             var intervals = new List<double>();
 
@@ -80,7 +80,7 @@ namespace BusinessLogic
                     intervals.Add(ms);
             }
 
-            return intervals.Count > 0 ? intervals.Average() : 0.0;
+            return intervals;
         }
     }
 }
