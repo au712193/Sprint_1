@@ -15,6 +15,7 @@ public partial class MainPage : ContentPage
         _viewModel = new MainViewModel();
         _session = new MonitoringSession();
 
+        _viewModel.SetSession(_session);
         _session.Attach(_viewModel);
 
         BindingContext = _viewModel;
