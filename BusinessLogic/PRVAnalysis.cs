@@ -93,8 +93,7 @@ namespace BusinessLogic
             return true;
         }
 
-        public double CalculatePRV(
-            IEnumerable<double> ppIntervals)
+        public static double CalculatePRV(IEnumerable<double> ppIntervals)
         {
             var list = ppIntervals.ToList();
 
