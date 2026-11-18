@@ -28,9 +28,9 @@ namespace BusinessLogic
             double warmupSeconds = 5,
             double durationSeconds = 60)
         {
-            _samplePeriodMs = 1000.0 / sampleRateHz;                       // 5 ms ved 200 Hz
+            _samplePeriodMs = 1000.0 / sampleRateHz;                      // 5 ms ved 200 Hz
             _warmupSamples = (long)(warmupSeconds * sampleRateHz);        // 1000 ved 200 Hz
-            _durationSamples = (long)(durationSeconds * sampleRateHz);      // 12000 ved 200 Hz
+            _durationSamples = (long)(durationSeconds * sampleRateHz);    // 12000 ved 200 Hz
         }
 
         public void Start()
