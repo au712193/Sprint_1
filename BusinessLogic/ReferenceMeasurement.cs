@@ -19,18 +19,18 @@ namespace BusinessLogic
         public bool IsRecording { get; private set; }
         public bool IsCompleted { get; private set; }
         public double RmssdMs { get; private set; }
+        private const double SampleRateHz = 200;
 
         // Kaldes når optagelsen er færdig - giver reference-RMSSD i ms
         public event Action<double>? ReferenceCompleted;
 
         public ReferenceMeasurement(
-            double sampleRateHz = 200,
             double warmupSeconds = 5,
             double durationSeconds = 60)
         {
-            _samplePeriodMs = 1000.0 / sampleRateHz;                      // 5 ms ved 200 Hz
-            _warmupSamples = (long)(warmupSeconds * sampleRateHz);        // 1000 ved 200 Hz
-            _durationSamples = (long)(durationSeconds * sampleRateHz);    // 12000 ved 200 Hz
+            _samplePeriodMs = 1000.0 / SampleRateHz;                      // 5 ms ved 200 Hz
+            _warmupSamples = (long)(warmupSeconds * SampleRateHz);        // 1000 ved 200 Hz
+            _durationSamples = (long)(durationSeconds * SampleRateHz);    // 12000 ved 200 Hz
         }
 
         public void Start()

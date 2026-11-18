@@ -12,26 +12,27 @@ namespace BusinessLogic
         private readonly PRVAnalysis _prvAnalysis;
         private readonly SocketServer _socketServer;
         private string _status = "Normal";
+        private const double SampleRateHz = 200;
 
         public event Action<bool>? ConnectionChanged;
 
-        public MonitoringSession(double sampleRateHz = 500)
+        public MonitoringSession()
         {
             _socketServer = new SocketServer();
-            _peakDetector = new PeakDetector(sampleRateHz);
-            _referenceMeasurement = new ReferenceMeasurement(sampleRateHz);
-            _prvAnalysis = new PRVAnalysis(sampleRateHz, 20);
+            _peakDetector = new PeakDetector(SampleRateHz);
+            _referenceMeasurement = new ReferenceMeasurement(SampleRateHz);
+            _prvAnalysis = new PRVAnalysis(SampleRateHz, 20);
 
             WireEvents();
             _socketServer.Connect();
         }
 
-        public MonitoringSession(SocketServer socketServer, double sampleRateHz = 500)
+        public MonitoringSession(SocketServer socketServer)
         {
             _socketServer = socketServer;
-            _peakDetector = new PeakDetector(sampleRateHz);
-            _referenceMeasurement = new ReferenceMeasurement(sampleRateHz);
-            _prvAnalysis = new PRVAnalysis(sampleRateHz, 20);
+            _peakDetector = new PeakDetector(SampleRateHz);
+            _referenceMeasurement = new ReferenceMeasurement(SampleRateHz);
+            _prvAnalysis = new PRVAnalysis(SampleRateHz, 20);
 
             WireEvents();
         }
