@@ -1,4 +1,5 @@
 ﻿using DataAccess;
+using System;
 using System.Collections.Generic;
 
 namespace BusinessLogic
@@ -6,41 +7,60 @@ namespace BusinessLogic
     public class MonitoringSession
     {
         private readonly List<IObserver> _observers = new();
-
         private readonly PeakDetector _peakDetector;
-
+        private readonly ReferenceMeasurement _referenceMeasurement;
         private readonly PRVAnalysis _prvAnalysis;
-
         private readonly SocketServer _socketServer;
-
         private string _status = "Normal";
+
+        public event Action<bool>? ConnectionChanged;
 
         public MonitoringSession(double sampleRateHz = 500)
         {
             _socketServer = new SocketServer();
-
             _peakDetector = new PeakDetector(sampleRateHz);
+            _referenceMeasurement = new ReferenceMeasurement(sampleRateHz);
+            _prvAnalysis = new PRVAnalysis(sampleRateHz, 20);
 
-            _prvAnalysis =
-                new PRVAnalysis(sampleRateHz, 20);
-
-            _socketServer.DataReceived += HandleIncomingData;
-
+            WireEvents();
             _socketServer.Connect();
         }
 
-        public MonitoringSession(
-            SocketServer socketServer,
-            double sampleRateHz = 500)
+        public MonitoringSession(SocketServer socketServer, double sampleRateHz = 500)
         {
             _socketServer = socketServer;
-
             _peakDetector = new PeakDetector(sampleRateHz);
+            _referenceMeasurement = new ReferenceMeasurement(sampleRateHz);
+            _prvAnalysis = new PRVAnalysis(sampleRateHz, 20);
 
-            _prvAnalysis =
-                new PRVAnalysis(sampleRateHz, 20);
+            WireEvents();
+        }
 
+        private void WireEvents()
+        {
             _socketServer.DataReceived += HandleIncomingData;
+            _socketServer.StatusChanged += HandleSocketStatusChanged;
+
+            _referenceMeasurement.ReferenceCompleted += avgPeakDistanceMs =>
+            {
+                _prvAnalysis.SetReferenceBaseline(avgPeakDistanceMs);
+            };
+        }
+
+        private void HandleSocketStatusChanged(string socketStatus)
+        {
+            if (socketStatus.Contains("Klient forbundet", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!_referenceMeasurement.IsRecording && !_referenceMeasurement.IsCompleted)
+                {
+                    _referenceMeasurement.Start();
+                }
+                ConnectionChanged?.Invoke(true);
+            }
+            else if (socketStatus.Contains("Klient afbrød", StringComparison.OrdinalIgnoreCase))
+            {
+                ConnectionChanged?.Invoke(false);
+            }
         }
 
         public void Attach(IObserver observer)
@@ -56,24 +76,24 @@ namespace BusinessLogic
             _observers.Remove(observer);
         }
 
-        public void HandleIncomingData(
-            long sample,
-            double amplitude)
+        public void HandleIncomingData(long sample, double amplitude)
         {
-            long? peakSample =
-                _peakDetector.FindPeak(
-                    sample,
-                    amplitude);
+            if (!_referenceMeasurement.IsRecording && !_referenceMeasurement.IsCompleted)
+            {
+                _referenceMeasurement.Start();
+            }
+
+            long? peakSample = _peakDetector.FindPeak(sample, amplitude);
+            _referenceMeasurement.AddSample(sample, peakSample);
 
             if (peakSample.HasValue)
             {
-                double prv =
-                    _prvAnalysis.AddPeak(
-                        peakSample.Value);
+                double prv = _prvAnalysis.AddPeak(peakSample.Value, _referenceMeasurement.IsCompleted);
 
                 if (prv > 0)
                 {
-                    CheckThreshold(prv);
+                    _status = GetCurrentStatus();
+                    Notify(_status, prv);
                 }
             }
         }
@@ -81,18 +101,25 @@ namespace BusinessLogic
         public void CheckThreshold(double prv)
         {
             _prvAnalysis.DetectDeviation(prv);
-
-            _status =
-                prv < _prvAnalysis.Threshold
-                    ? "Alarm"
-                    : "Normal";
-
+            _status = prv < _prvAnalysis.Threshold ? "Alarm" : "Normal";
             Notify(_status, prv);
         }
 
-        private void Notify(
-            string status,
-            double prv)
+        public void ResetAlarm()
+        {
+            _prvAnalysis.ResetAlarm();
+            _status = GetCurrentStatus();
+            Notify(_status, _prvAnalysis.CurrentPRV);
+        }
+
+        private string GetCurrentStatus()
+        {
+            if (_prvAnalysis.IsAlarmTriggered) return "Alarm";
+            if (_prvAnalysis.IsSnoozed) return "Snoozed";
+            return "Normal";
+        }
+
+        private void Notify(string status, double prv)
         {
             foreach (var observer in _observers)
             {
