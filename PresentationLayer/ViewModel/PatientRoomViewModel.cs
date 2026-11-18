@@ -12,11 +12,13 @@ namespace PresentationLayer.ViewModel
         private double _currentPrv;
         private bool _hasAlarm;
         private bool _isAcknowledged;
+        private bool _isSnoozed;
+
+        public event Action? AlarmStopped;
 
         public PatientRoomViewModel(int roomNumber)
         {
             RoomNumber = roomNumber;
-
             AlarmActionCommand = new Command(HandleAlarmAction);
         }
 
@@ -27,11 +29,7 @@ namespace PresentationLayer.ViewModel
             get => _patientName;
             set
             {
-                if (_patientName == value)
-                {
-                    return;
-                }
-
+                if (_patientName == value) return;
                 _patientName = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HasPatient));
@@ -48,11 +46,7 @@ namespace PresentationLayer.ViewModel
             get => _currentPrv;
             set
             {
-                if (_currentPrv == value)
-                {
-                    return;
-                }
-
+                if (_currentPrv == value) return;
                 _currentPrv = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CurrentPrvText));
@@ -69,11 +63,7 @@ namespace PresentationLayer.ViewModel
             get => _isConnected;
             set
             {
-                if (_isConnected == value)
-                {
-                    return;
-                }
-
+                if (_isConnected == value) return;
                 _isConnected = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(ConnectionText));
@@ -87,11 +77,7 @@ namespace PresentationLayer.ViewModel
             get => _connectionDetails;
             set
             {
-                if (_connectionDetails == value)
-                {
-                    return;
-                }
-
+                if (_connectionDetails == value) return;
                 _connectionDetails = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(ConnectionText));
@@ -102,19 +88,14 @@ namespace PresentationLayer.ViewModel
         {
             get
             {
-                if (IsConnected)
-                {
-                    return "Aktiv";
-                }
-
+                if (IsConnected) return "Aktiv";
                 return string.IsNullOrWhiteSpace(ConnectionDetails)
                     ? "Inaktiv"
                     : $"Inaktiv ({ConnectionDetails})";
             }
         }
 
-        public string ConnectionSymbol =>
-            IsConnected ? "●" : "✖";
+        public string ConnectionSymbol => IsConnected ? "●" : "✖";
 
         public Color ConnectionColor =>
             IsConnected
@@ -126,11 +107,7 @@ namespace PresentationLayer.ViewModel
             get => _hasAlarm;
             set
             {
-                if (_hasAlarm == value)
-                {
-                    return;
-                }
-
+                if (_hasAlarm == value) return;
                 _hasAlarm = value;
 
                 if (!_hasAlarm)
@@ -147,31 +124,39 @@ namespace PresentationLayer.ViewModel
             get => _isAcknowledged;
             set
             {
-                if (_isAcknowledged == value)
-                {
-                    return;
-                }
-
+                if (_isAcknowledged == value) return;
                 _isAcknowledged = value;
                 NotifyAlarmProperties();
             }
         }
 
-        public string AlarmText =>
-            HasAlarm ? "⚠ Alarm" : "Ingen alarm";
+        public bool IsSnoozed
+        {
+            get => _isSnoozed;
+            set
+            {
+                if (_isSnoozed == value) return;
+                _isSnoozed = value;
+                NotifyAlarmProperties();
+            }
+        }
+
+        public string AlarmText
+        {
+            get
+            {
+                if (HasAlarm) return "⚠ Alarm";
+                if (IsSnoozed) return "⏳ Patient stadig i stresstilstand";
+                return "Ingen alarm";
+            }
+        }
 
         public string AcknowledgementText
         {
             get
             {
-                if (!HasAlarm)
-                {
-                    return "–";
-                }
-
-                return IsAcknowledged
-                    ? "✓ Ja"
-                    : "Nej";
+                if (!HasAlarm) return IsSnoozed ? "Snoozet" : "–";
+                return IsAcknowledged ? "✓ Ja" : "Nej";
             }
         }
 
@@ -183,9 +168,7 @@ namespace PresentationLayer.ViewModel
         public bool ShowActionButton => HasAlarm;
 
         public string ActionButtonText =>
-            IsAcknowledged
-                ? "Stop Alarm"
-                : "Kvittér";
+            IsAcknowledged ? "Stop Alarm" : "Kvittér";
 
         public Color ActionButtonColor =>
             IsAcknowledged
@@ -196,14 +179,19 @@ namespace PresentationLayer.ViewModel
         {
             get
             {
-                if (!HasAlarm)
+                if (HasAlarm)
                 {
-                    return Colors.White;
+                    return IsAcknowledged
+                        ? Color.FromArgb("#F4DDDD")
+                        : Color.FromArgb("#DD9898");
                 }
 
-                return IsAcknowledged
-                    ? Color.FromArgb("#F4DDDD")
-                    : Color.FromArgb("#DD9898");
+                if (IsSnoozed)
+                {
+                    return Color.FromArgb("#FFF9E6"); // Svag gul baggrund mens patienten stadig er i stresstilstand
+                }
+
+                return Colors.White;
             }
         }
 
@@ -211,18 +199,19 @@ namespace PresentationLayer.ViewModel
 
         private void HandleAlarmAction()
         {
-            if (!HasAlarm)
-            {
-                return;
-            }
+            if (!HasAlarm) return;
 
             if (!IsAcknowledged)
             {
-                IsAcknowledged = true;
+                IsAcknowledged = true; // Trin 1: Kvittér -> knap bliver til "Stop Alarm"
             }
             else
             {
+                // Trin 2: Stop Alarm -> sætter snooze og viser midlertidig stress-besked
                 HasAlarm = false;
+                IsAcknowledged = false;
+                IsSnoozed = true;
+                AlarmStopped?.Invoke();
             }
         }
 
@@ -230,6 +219,7 @@ namespace PresentationLayer.ViewModel
         {
             OnPropertyChanged(nameof(HasAlarm));
             OnPropertyChanged(nameof(IsAcknowledged));
+            OnPropertyChanged(nameof(IsSnoozed));
             OnPropertyChanged(nameof(AlarmText));
             OnPropertyChanged(nameof(AcknowledgementText));
             OnPropertyChanged(nameof(AcknowledgementColor));
@@ -241,12 +231,9 @@ namespace PresentationLayer.ViewModel
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        protected void OnPropertyChanged(
-            [CallerMemberName] string? propertyName = null)
+        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
         {
-            PropertyChanged?.Invoke(
-                this,
-                new PropertyChangedEventArgs(propertyName));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
     }
 }

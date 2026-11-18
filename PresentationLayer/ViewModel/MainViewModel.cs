@@ -9,6 +9,7 @@ namespace PresentationLayer.ViewModel
     public class MainViewModel : IObserver, INotifyPropertyChanged
     {
         private const int ConnectedRoomNumber = 2;
+        private MonitoringSession? _session;
 
         private string _departmentName = "Afsnit [NAVN]";
         private string _loggedInUser = "Afdelingslogin";
@@ -16,53 +17,26 @@ namespace PresentationLayer.ViewModel
 
         public MainViewModel()
         {
+            var connectedPatient = new PatientRoomViewModel(ConnectedRoomNumber)
+            {
+                PatientName = "Patient (Armbånd 1)",
+                IsConnected = false,
+                ConnectionDetails = "afventer ESP32",
+                HasAlarm = false,
+                IsAcknowledged = false,
+                IsSnoozed = false
+            };
+
+            connectedPatient.AlarmStopped += () => _session?.ResetAlarm();
+
             Rooms = new ObservableCollection<PatientRoomViewModel>
             {
-                new PatientRoomViewModel(2)
-                {
-                    PatientName = "Patient [NAVN]",
-                    IsConnected = true,
-                    CurrentPrv = 34.5,
-                    HasAlarm = true,
-                    IsAcknowledged = false
-                },
-
-                new PatientRoomViewModel(3)
-                {
-                    PatientName = "Patient [NAVN]",
-                    IsConnected = true,
-                    CurrentPrv = 38.2,
-                    HasAlarm = true,
-                    IsAcknowledged = true
-                },
-
-                new PatientRoomViewModel(4)
-                {
-                    PatientName = "Patient [NAVN]",
-                    IsConnected = false,
-                    ConnectionDetails = "siden 12:41"
-                },
-
-                new PatientRoomViewModel(1)
-                {
-                    PatientName = "Patient [NAVN]",
-                    IsConnected = true,
-                    CurrentPrv = 51.1
-                },
-
-                new PatientRoomViewModel(5)
-                {
-                    PatientName = "Patient [NAVN]",
-                    IsConnected = true,
-                    CurrentPrv = 46.8
-                },
-
-                new PatientRoomViewModel(6)
-                {
-                    PatientName = "Ledig stue",
-                    IsConnected = false,
-                    ConnectionDetails = "siden –"
-                }
+                connectedPatient,
+                new PatientRoomViewModel(3) { PatientName = "Ledig stue", IsConnected = false, ConnectionDetails = "siden –" },
+                new PatientRoomViewModel(4) { PatientName = "Ledig stue", IsConnected = false, ConnectionDetails = "siden –" },
+                new PatientRoomViewModel(1) { PatientName = "Ledig stue", IsConnected = false, ConnectionDetails = "siden –" },
+                new PatientRoomViewModel(5) { PatientName = "Ledig stue", IsConnected = false, ConnectionDetails = "siden –" },
+                new PatientRoomViewModel(6) { PatientName = "Ledig stue", IsConnected = false, ConnectionDetails = "siden –" }
             };
 
             foreach (PatientRoomViewModel room in Rooms)
@@ -71,16 +45,30 @@ namespace PresentationLayer.ViewModel
             }
         }
 
+        public void SetSession(MonitoringSession session)
+        {
+            _session = session;
+            _session.ConnectionChanged += isConnected =>
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    var room = Rooms.FirstOrDefault(r => r.RoomNumber == ConnectedRoomNumber);
+                    if (room is null) return;
+
+                    room.IsConnected = isConnected;
+                    room.ConnectionDetails = isConnected ? string.Empty : $"afbrudt {DateTime.Now:HH:mm}";
+                    OnPropertyChanged(nameof(ActiveDeviceCount));
+                    OnPropertyChanged(nameof(InactiveDeviceCount));
+                });
+            };
+        }
+
         public string DepartmentName
         {
             get => _departmentName;
             set
             {
-                if (_departmentName == value)
-                {
-                    return;
-                }
-
+                if (_departmentName == value) return;
                 _departmentName = value;
                 OnPropertyChanged();
             }
@@ -91,11 +79,7 @@ namespace PresentationLayer.ViewModel
             get => _loggedInUser;
             set
             {
-                if (_loggedInUser == value)
-                {
-                    return;
-                }
-
+                if (_loggedInUser == value) return;
                 _loggedInUser = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(LoginText));
@@ -107,28 +91,19 @@ namespace PresentationLayer.ViewModel
             get => _currentTime;
             set
             {
-                if (_currentTime == value)
-                {
-                    return;
-                }
-
+                if (_currentTime == value) return;
                 _currentTime = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(LoginText));
             }
         }
 
-        public string LoginText =>
-            $"Logget ind: {LoggedInUser} · {CurrentTime}";
+        public string LoginText => $"Logget ind: {LoggedInUser} · {CurrentTime}";
 
-        public ObservableCollection<PatientRoomViewModel> Rooms
-        {
-            get;
-        }
+        public ObservableCollection<PatientRoomViewModel> Rooms { get; }
 
         public int ActiveDeviceCount =>
-            Rooms.Count(room =>
-                room.HasPatient && room.IsConnected);
+            Rooms.Count(room => room.HasPatient && room.IsConnected);
 
         public int InactiveDeviceCount =>
             Rooms.Count(room => !room.IsConnected);
@@ -141,54 +116,45 @@ namespace PresentationLayer.ViewModel
             }
             else
             {
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    SetValues(status, prv);
-                });
+                MainThread.BeginInvokeOnMainThread(() => SetValues(status, prv));
             }
         }
 
-        private void SetValues(
-            string newStatus,
-            double newPrv)
+        private void SetValues(string newStatus, double newPrv)
         {
             PatientRoomViewModel? room =
-                Rooms.FirstOrDefault(room =>
-                    room.RoomNumber == ConnectedRoomNumber);
+                Rooms.FirstOrDefault(r => r.RoomNumber == ConnectedRoomNumber);
 
-            if (room is null)
-            {
-                return;
-            }
+            if (room is null) return;
 
             room.CurrentPrv = newPrv;
-            room.IsConnected = true;
-            room.ConnectionDetails = string.Empty;
 
             bool alarmTriggered =
-                newStatus.Equals(
-                    "Alarm",
-                    StringComparison.OrdinalIgnoreCase) ||
-                newStatus.Equals(
-                    "Tærskel overskredet",
-                    StringComparison.OrdinalIgnoreCase);
+                newStatus.Equals("Alarm", StringComparison.OrdinalIgnoreCase) ||
+                newStatus.Equals("Tærskel overskredet", StringComparison.OrdinalIgnoreCase);
+
+            bool isSnoozed =
+                newStatus.Equals("Snoozed", StringComparison.OrdinalIgnoreCase);
 
             if (alarmTriggered && !room.HasAlarm)
             {
                 room.HasAlarm = true;
                 room.IsAcknowledged = false;
+                room.IsSnoozed = false;
+            }
+            else if (!alarmTriggered)
+            {
+                room.HasAlarm = false;
+                room.IsSnoozed = isSnoozed;
             }
 
             OnPropertyChanged(nameof(ActiveDeviceCount));
             OnPropertyChanged(nameof(InactiveDeviceCount));
         }
 
-        private void OnRoomPropertyChanged(
-            object? sender,
-            PropertyChangedEventArgs e)
+        private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName ==
-                nameof(PatientRoomViewModel.IsConnected))
+            if (e.PropertyName == nameof(PatientRoomViewModel.IsConnected))
             {
                 OnPropertyChanged(nameof(ActiveDeviceCount));
                 OnPropertyChanged(nameof(InactiveDeviceCount));
@@ -197,12 +163,9 @@ namespace PresentationLayer.ViewModel
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        protected void OnPropertyChanged(
-            [CallerMemberName] string? propertyName = null)
+        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
         {
-            PropertyChanged?.Invoke(
-                this,
-                new PropertyChangedEventArgs(propertyName));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
     }
 }
