@@ -14,42 +14,49 @@ namespace BusinessLogic
             Snoozed              // Snooze efter "Stop Alarm" indtil RMSSD > Threshold * 1.15
         }
 
+        private readonly object _lock = new();
         private readonly AuditiveAlarm _audioAlarm;
         private readonly VisualAlarm _visualAlarm;
 
         private readonly Queue<double> _ppIntervalsMs = new();
-
         private readonly double _samplePeriodMs;
+        private readonly long _requiredDeviationSamples;
 
+        private AlarmState _state = AlarmState.WaitingForReference;
         private long? _lastPeakSample;
+        private long? _deviationStartSample;
 
         public double Threshold { get; set; }
         public double RecoveryThreshold => Threshold * 1.15; // 15 % over tærskelværdien
+        public double BaselineRMSSD { get; private set; }
         public double LatestPeakToPeakMs { get; private set; }
-
         public double CurrentPRV { get; private set; }
+        public double CurrentMeanPP { get; private set; }
+
+        public bool IsAlarmTriggered => _state == AlarmState.AlarmActive;
+        public bool IsSnoozed => _state == AlarmState.Snoozed;
 
         public PRVAnalysis(double sampleRateHz, double threshold = 20.0)
         {
             _samplePeriodMs = 1000.0 / sampleRateHz;
             _requiredDeviationSamples = (long)(sampleRateHz * 30.0); // 30 sek. vedvarende afvigelse før alarm
-            
+
             Threshold = threshold;
 
             _audioAlarm = new AuditiveAlarm("PRV under tærskelværdi", 80, "alarm.wav");
             _visualAlarm = new VisualAlarm("PRV under tærskelværdi", 100);
         }
-        // Kaldes når ReferenceMeasurement er færdig med sine 60 sekunder
-        public void SetReferenceBaseline(double averagePeakDistanceMs)
+
+        // Kaldes når ReferenceMeasurement er færdig med sine 60 sekunder og returnerer reference-RMSSD
+        public void SetReferenceBaseline(double referenceRmssdMs)
         {
             lock (_lock)
             {
-                BaselineMeanPP = averagePeakDistanceMs;
-                MeanPPThreshold = averagePeakDistanceMs > 0 ? averagePeakDistanceMs * 0.88 : 0;
+                BaselineRMSSD = referenceRmssdMs;
 
-                if (CurrentPRV > 0)
+                if (referenceRmssdMs > 0)
                 {
-                    Threshold = CurrentPRV * 0.60;
+                    Threshold = referenceRmssdMs * 0.60; // Alarm ved 40 % fald under personens hvile-RMSSD
                 }
 
                 if (_state == AlarmState.WaitingForReference)
@@ -58,44 +65,47 @@ namespace BusinessLogic
                 }
             }
         }
-        public double AddPeak(long peakSample)
+
+        public double AddPeak(long peakSample, bool isReferenceCompleted = true)
         {
-            if (_lastPeakSample.HasValue)
+            lock (_lock)
             {
-                double ppMs =
-                    (peakSample - _lastPeakSample.Value)
-                    * _samplePeriodMs;
-
-                if (IsValidPeakToPeak(ppMs))
+                if (_lastPeakSample.HasValue)
                 {
-                    LatestPeakToPeakMs = ppMs;
+                    double ppMs = (peakSample - _lastPeakSample.Value) * _samplePeriodMs;
 
-                    _ppIntervalsMs.Enqueue(ppMs);
-
-                    while (_ppIntervalsMs.Count > 30)
+                    if (IsValidPeakToPeak(ppMs))
                     {
-                        _ppIntervalsMs.Dequeue();
-                    }
+                        LatestPeakToPeakMs = ppMs;
 
-                    CurrentPRV = CalculatePRV(_ppIntervalsMs);
-                    CurrentMeanPP = _ppIntervalsMs.Average();
+                        _ppIntervalsMs.Enqueue(ppMs);
 
-                    if (isReferenceCompleted)
-                    {
-                        if (_state == AlarmState.WaitingForReference)
+                        while (_ppIntervalsMs.Count > 30)
                         {
-                            _state = AlarmState.Monitoring;
+                            _ppIntervalsMs.Dequeue();
                         }
 
-                        EvaluateAlarmState(peakSample);
+                        CurrentPRV = CalculatePRV(_ppIntervalsMs);
+                        CurrentMeanPP = _ppIntervalsMs.Average();
+
+                        if (isReferenceCompleted)
+                        {
+                            if (_state == AlarmState.WaitingForReference)
+                            {
+                                _state = AlarmState.Monitoring;
+                            }
+
+                            EvaluateAlarmState(peakSample);
+                        }
                     }
                 }
+
+                _lastPeakSample = peakSample;
+
+                return CurrentPRV;
             }
-
-            _lastPeakSample = peakSample;
-
-            return CurrentPRV;
         }
+
         private void EvaluateAlarmState(long currentSample)
         {
             switch (_state)
@@ -103,10 +113,7 @@ namespace BusinessLogic
                 case AlarmState.Monitoring:
                     if (CurrentPRV <= 0) break;
 
-                    bool prvLow = CurrentPRV < Threshold;
-                    bool pulseElevated = MeanPPThreshold <= 0 || CurrentMeanPP < MeanPPThreshold;
-
-                    if (prvLow && pulseElevated)
+                    if (CurrentPRV < Threshold)
                     {
                         _deviationStartSample ??= currentSample;
 
@@ -162,14 +169,12 @@ namespace BusinessLogic
 
             if (_ppIntervalsMs.Count >= 3)
             {
-                var sorted =
-                    _ppIntervalsMs
-                        .TakeLast(5)
-                        .OrderBy(x => x)
-                        .ToList();
+                var sorted = _ppIntervalsMs
+                    .TakeLast(5)
+                    .OrderBy(x => x)
+                    .ToList();
 
-                double median =
-                    sorted[sorted.Count / 2];
+                double median = sorted[sorted.Count / 2];
 
                 if (Math.Abs(ppMs - median) / median > 0.30)
                     return false;
@@ -189,15 +194,11 @@ namespace BusinessLogic
 
             for (int i = 1; i < list.Count; i++)
             {
-                double diff =
-                    list[i] - list[i - 1];
-
+                double diff = list[i] - list[i - 1];
                 sumSquaredDiffs += diff * diff;
             }
 
-            return Math.Sqrt(
-                sumSquaredDiffs /
-                (list.Count - 1));
+            return Math.Sqrt(sumSquaredDiffs / (list.Count - 1));
         }
 
         public void DetectDeviation(double prv)
