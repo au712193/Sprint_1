@@ -15,19 +15,22 @@ namespace BusinessLogic.Test
         {
             // Arrange
             var peakDetector = new PeakDetector();
-            var referenceMeasurement = new ReferenceMeasurement();
+
+            // 5 sekunders warmup + 24 sekunders måling
+            var referenceMeasurement = new ReferenceMeasurement(
+                warmupSeconds: 5,
+                durationSeconds: 24);
 
             string path = Path.Combine(
                 TestContext.CurrentContext.TestDirectory,
-                "subject6_test_scenario.csv");
+                "Person2.csv");
 
             string[] lines = File.ReadAllLines(path);
 
-            // Start målingen
             referenceMeasurement.Start();
 
             // Act
-            foreach (string line in lines.Skip(1)) // spring "Ch0" over
+            foreach (string line in lines.Skip(1)) // Springer "Ch0" over
             {
                 string[] parts = line.Split(';');
 
@@ -51,10 +54,17 @@ namespace BusinessLogic.Test
 
             // Assert
             Assert.That(
-            referenceMeasurement.RmssdMs,
-            Is.GreaterThan(0));
+                referenceMeasurement.IsCompleted,
+                Is.True,
+                "Reference-målingen blev ikke færdig.");
 
-            TestContext.WriteLine($"RMSSD = {referenceMeasurement.RmssdMs:F2} ms");
+            Assert.That(
+                referenceMeasurement.RmssdMs,
+                Is.GreaterThan(0),
+                "RMSSD burde være større end 0.");
+
+            TestContext.WriteLine(
+                $"RMSSD = {referenceMeasurement.RmssdMs:F2} ms");
         }
-    }
+    }    
 }
