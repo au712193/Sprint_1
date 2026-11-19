@@ -19,7 +19,7 @@ namespace BusinessLogic.Test
 
             string path = Path.Combine(
                 TestContext.CurrentContext.TestDirectory,
-                "Person2.csv");
+                "subject6_test_scenario.csv");
 
             string[] lines = File.ReadAllLines(path);
 
