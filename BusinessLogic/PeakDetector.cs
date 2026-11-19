@@ -39,7 +39,7 @@ namespace BusinessLogic
                 _hasFirstSample = true;
 
                 return null;
-            } //Tager den første værdi og gemmer den i variablerne prevAmplitude, localMax og mi, samt prevSample. 
+            } //Tager den første værdi og gemmer den i variablerne prevAmplitude, localMax og min, samt prevSample. 
 
             // Adaptiv top/bund for at korrigere for, hvis amplituden i kurven springer op og ned. Kunne undlades, hvis signalet er helt stabilt f.eks. altid ligger mellem 1000 og 3000V
             if (amplitude >= _localMax) //Hvis amplituden er større eller lig med localMax. Sættes localMax til amplituden. 
