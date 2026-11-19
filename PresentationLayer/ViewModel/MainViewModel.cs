@@ -11,17 +11,17 @@ namespace PresentationLayer.ViewModel
         private const int ConnectedRoomNumber = 2;
         private MonitoringSession? _session;
 
-        private string _departmentName = "Afsnit [NAVN]";
-        private string _loggedInUser = "Afdelingslogin";
+        private string _departmentName = "Afsnit: Psykiatrisk Katrinebjerg";
+        private string _loggedInUser = "Gruppe Eta";
         private string _currentTime = DateTime.Now.ToString("HH:mm");
 
         public MainViewModel()
         {
             var connectedPatient = new PatientRoomViewModel(ConnectedRoomNumber)
             {
-                PatientName = "Patient (Armbånd 1)",
+                PatientName = "Patient (Test)",
                 IsConnected = false,
-                ConnectionDetails = "afventer ESP32",
+                ConnectionDetails = "",
                 HasAlarm = false,
                 IsAcknowledged = false,
                 IsSnoozed = false

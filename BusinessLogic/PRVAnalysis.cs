@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 
 namespace BusinessLogic
@@ -63,6 +64,12 @@ namespace BusinessLogic
                 {
                     _state = AlarmState.Monitoring;
                 }
+
+                string msg = $"[BASELINE FÆRDIG] Hvile-RMSSD: {BaselineRMSSD:F1} ms | " +
+                             $"Normalområde (over alarmgrænse): >= {Threshold:F1} ms | " +
+                             $"Snooze-ophør (recovery): >= {RecoveryThreshold:F1} ms";
+                Debug.WriteLine(msg);
+                Console.WriteLine(msg);
             }
         }
 
@@ -123,6 +130,12 @@ namespace BusinessLogic
                             _state = AlarmState.AlarmActive;
                             _audioAlarm.Send();
                             _visualAlarm.Send();
+
+                            string msg = $"[ALARM UDLØST] Aktuel RMSSD: {CurrentPRV:F1} ms " +
+                                         $"(har ligget under tærskelværdien på {Threshold:F1} ms i 30 sek. | " +
+                                         $"Baseline: {BaselineRMSSD:F1} ms)";
+                            Debug.WriteLine(msg);
+                            Console.WriteLine(msg);
                         }
                     }
                     else
@@ -141,6 +154,11 @@ namespace BusinessLogic
                     {
                         _deviationStartSample = null;
                         _state = AlarmState.Monitoring;
+
+                        string msg = $"[SNOOZE STOPPET -> NORMAL] Aktuel RMSSD: {CurrentPRV:F1} ms " +
+                                     $"(steget over recovery-grænsen på {RecoveryThreshold:F1} ms / +15 % over tærskel)";
+                        Debug.WriteLine(msg);
+                        Console.WriteLine(msg);
                     }
                     break;
             }

@@ -16,7 +16,7 @@ namespace BusinessLogic
 
         public event Action<bool>? ConnectionChanged;
 
-        public MonitoringSession()
+        public MonitoringSession(double sampleRateHz = 500)
         {
             _socketServer = new SocketServer();
             _peakDetector = new PeakDetector(SampleRateHz);
@@ -27,7 +27,7 @@ namespace BusinessLogic
             _socketServer.Connect();
         }
 
-        public MonitoringSession(SocketServer socketServer)
+        public MonitoringSession(SocketServer socketServer, double sampleRateHz = 500)
         {
             _socketServer = socketServer;
             _peakDetector = new PeakDetector(SampleRateHz);
