@@ -70,30 +70,36 @@ namespace DataAccess
         {
             if (_clientHandler == null) return;
 
+            string logPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+                $"maaling_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
+
             try
             {
                 using var stream = new NetworkStream(_clientHandler, ownsSocket: false);
                 using var reader = new StreamReader(stream, Encoding.UTF8);
+                using var log = new StreamWriter(logPath);   // NY: logfil
+                log.WriteLine("Sample,Value");                // NY: overskrift
 
                 while (_isRunning && _clientHandler.Connected)
                 {
-                    string? line = reader.ReadLine(); // Læser én "Tid,Volt"-linje ad gangen
+                    string? line = reader.ReadLine();
                     if (line == null) break;
 
                     string[] values = line.Trim().Split(',');
                     if (values.Length == 2 &&
-                        long.TryParse(values[0].Trim(), out long time) &&
-                        double.TryParse(values[1].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double voltage))
+                        long.TryParse(values[0].Trim(), out long sample) &&
+                        double.TryParse(values[1].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double value))
                     {
-                        Console.WriteLine($"Tid: {time}, Volt: {voltage}");
-                        DataReceived?.Invoke(time, voltage);
+                        log.WriteLine(line.Trim());   // NY: gem linjen
+                        DataReceived?.Invoke(sample, value);
                     }
                 }
             }
             catch (IOException) { }
             catch (SocketException) { }
         }
-     
+
 
         public void Stop() // Metode til at stoppe serveren og lukke forbindelser
         {
