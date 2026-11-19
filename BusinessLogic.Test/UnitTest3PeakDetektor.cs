@@ -14,7 +14,7 @@ namespace BusinessLogic.Test
         [SetUp]
         public void Setup()
         {
-            _uut = new PeakDetector(SampleRateHz);
+            _uut = new PeakDetector();
         }
 
         [Test]
