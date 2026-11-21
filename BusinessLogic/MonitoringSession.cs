@@ -21,7 +21,7 @@ namespace BusinessLogic
             _socketServer = new SocketServer();
             _peakDetector = new PeakDetector();
             _referenceMeasurement = new ReferenceMeasurement();
-            _prvAnalysis = new PRVAnalysis(SampleRateHz, 20);
+            _prvAnalysis = new PRVAnalysis();
 
             WireEvents();
             _socketServer.Connect();
@@ -32,7 +32,7 @@ namespace BusinessLogic
             _socketServer = socketServer;
             _peakDetector = new PeakDetector();
             _referenceMeasurement = new ReferenceMeasurement();
-            _prvAnalysis = new PRVAnalysis(SampleRateHz, 20);
+            _prvAnalysis = new PRVAnalysis();
 
             WireEvents();
         }
