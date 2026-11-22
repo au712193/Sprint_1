@@ -43,7 +43,7 @@ namespace BusinessLogic
             _samplePeriodMs = 1000.0 / SampleRateHz; //Beregning af sampleperioden i MS.
             _requiredDeviationSamples = (long)(SampleRateHz * 30.0); //Beregner antal sampels der svarer til 30 sekunder. 200*30 = 6000 samples 
 
-            _audioAlarm = new AuditiveAlarm("PRV under tærskelværdi", 80, "alarm.wav"); //Alarm klasserne bliver vidst aldrig brugt rigtigt. ##############################
+            _audioAlarm = new AuditiveAlarm("PRV under tærskelværdi", 80, "alarm.wav"); //Alarm klasserne bliver vidst aldrig brugt rigtigt. #################################
             _visualAlarm = new VisualAlarm("PRV under tærskelværdi", 100);
         }
 
@@ -210,7 +210,7 @@ namespace BusinessLogic
             return Math.Sqrt(sumSquaredDiffs / (list.Count - 1)); //Kvadrerer summen af forskellen opløftet i 2'nden delt med antallet af pp-intervaller i listen - 1. 
         }
 
-        private void TriggerAlarm() //Alarm aktivering. #### I tvivl om man burde lave en fælles alarm aktivering eller bare bruge Send() metoden.
+        public void TriggerAlarm() //Alarm aktivering. ##################### I tvivl om man burde lave en fælles alarm aktivering eller bare bruge Send() metoden.
         {
             _audioAlarm.Send();
             _visualAlarm.Send();

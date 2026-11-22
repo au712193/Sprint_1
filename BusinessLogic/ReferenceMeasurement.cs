@@ -7,14 +7,14 @@ namespace BusinessLogic
     public class ReferenceMeasurement
     {
         private const double MinIntervalMs = 400.0;   // samme grænser som PRVAnalysis
-        private const double MaxIntervalMs = 1500.0;
+        private const double MaxIntervalMs = 1500.0; 
 
         private readonly long _warmupSamples;     // samples der ignoreres i starten
         private readonly long _durationSamples;   // samples der optages
         private readonly double _samplePeriodMs;  // tid mellem samples i ms
 
-        private readonly List<long> _peakSamples = new();
-        private long? _firstSample;
+        private readonly List<long> _peakSamples = new(); //Liste med Peaks i samples
+        private long? _firstSample; 
 
         public bool IsRecording { get; private set; }
         public bool IsCompleted { get; private set; }
@@ -35,8 +35,8 @@ namespace BusinessLogic
 
         public void Start()
         {
-            _peakSamples.Clear();
-            _firstSample = null;
+            _peakSamples.Clear(); //Clearer listen med Peaks.
+            _firstSample = null; 
             RmssdMs = 0;
             IsCompleted = false;
             IsRecording = true;
@@ -45,42 +45,43 @@ namespace BusinessLogic
         // Kaldes for HVER sample. peakSample er null, hvis der ikke blev fundet et peak.
         public void AddSample(long sample, long? peakSample)
         {
-            if (!IsRecording) return;
+            if (!IsRecording) //Hvis der ikke optages samples, retunerer den ingenting.
+                return;
 
-            _firstSample ??= sample;   // første sample efter Start() er udgangspunktet
+            if (_firstSample == null) //Hvis første sample ikke er sat endnu, sættes den nu.
+                _firstSample = sample;
 
-            long recordStart = _firstSample.Value + _warmupSamples;
-            long recordEnd = recordStart + _durationSamples;
+            long recordStart = _firstSample.Value + _warmupSamples; //recordStart begyndes efter warmup perioden.
+            long recordEnd = recordStart + _durationSamples; //recordEnd sluttes når de 12000 samples (60 sek) er færdige. 
 
-            // Gem kun peaks inden for optagevinduet - opvarmningen ignoreres
-            if (peakSample.HasValue && peakSample.Value >= recordStart)
+            if (peakSample.HasValue && peakSample.Value >= recordStart) // Gem peaks efter opvarmningsperioden
                 _peakSamples.Add(peakSample.Value);
 
-            if (sample >= recordEnd)
+            if (sample >= recordEnd) // Stop målingen når tiden er gået
                 Finish();
         }
 
-        private void Finish()
+        private void Finish() //Færdiggører målingen.
         {
             IsRecording = false;
-            RmssdMs = PRVAnalysis.CalculatePRV(GetValidIntervalsMs());   // RMSSD over hele perioden
+            RmssdMs = PRVAnalysis.CalculatePRV(GetValidIntervalsMs());   //RMSSD beregnes over hele perioden ud fra alle de valide peak to peak intervaller, som er samlet i en liste. 
             IsCompleted = true;
-            ReferenceCompleted?.Invoke(RmssdMs);
+            ReferenceCompleted?.Invoke(RmssdMs); //Fortæl at referencen er færdig.
         }
 
         private List<double> GetValidIntervalsMs()
         {
-            var intervals = new List<double>();
+            var intervals = new List<double>(); //Opretter tom liste til at gemme intervallerne
 
-            for (int i = 1; i < _peakSamples.Count; i++)
+            for (int i = 1; i < _peakSamples.Count; i++) //For hvert peaksample skal dette loop køres.  
             {
-                double ms = (_peakSamples[i] - _peakSamples[i - 1]) * _samplePeriodMs;
+                double ms = (_peakSamples[i] - _peakSamples[i - 1]) * _samplePeriodMs; //
 
-                if (ms >= MinIntervalMs && ms <= MaxIntervalMs)   // smid urealistiske afstande væk
-                    intervals.Add(ms);
+                if (ms >= MinIntervalMs && ms <= MaxIntervalMs)   //Smider urealistiske afstande væk
+                    intervals.Add(ms); //Tilføjer peak to peak værdierne til listen. 
             }
 
-            return intervals;
+            return intervals; //Retunerer listen intervals. 
         }
     }
 }
