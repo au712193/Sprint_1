@@ -62,10 +62,10 @@ namespace BusinessLogic
                 {
                     _state = AlarmState.Monitoring;
                 }
-                //Besked til consollen og debuggeren.
-                string msg = $"[BASELINE FÆRDIG] Hvile-RMSSD: {BaselineRMSSD:F1} ms | " + $"Normalområde (over alarmgrænse): >= {Threshold:F1} ms | " + $"Snooze-ophør (recovery): >= {RecoveryThreshold:F1} ms";
-                Debug.WriteLine(msg);
-                Console.WriteLine(msg); //Unødvendigt? #######################
+                
+                LogStatus($"[BASELINE FÆRDIG] Hvile-RMSSD: {BaselineRMSSD:F1} ms | " +
+                           $"Normalområde: >= {Threshold:F1} ms | " +
+                           $"Snooze-ophør (recovery): >= {RecoveryThreshold:F1} ms");
             }
         }
 
@@ -120,11 +120,8 @@ namespace BusinessLogic
                             _state = AlarmState.AlarmActive; //Sæt alarmstaten til aktiv.
                             TriggerAlarm(); //Udløs alarmerne
 
-                            string msg = $"[ALARM UDLØST] Aktuel RMSSD: {CurrentPRV:F1} ms " + //Besked til consollen og debuggeren. ####### Ligegyldigt?
-                                         $"(har ligget under tærskelværdien på {Threshold:F1} ms i 30 sek. | " +
-                                         $"Baseline: {BaselineRMSSD:F1} ms)";
-                            Debug.WriteLine(msg);
-                            Console.WriteLine(msg);
+                            LogStatus($"[ALARM UDLØST] Aktuel RMSSD: {CurrentPRV:F1} ms " +
+                                      $"(under tærskel på {Threshold:F1} ms i 30 sek. | Baseline: {BaselineRMSSD:F1} ms)");
                         }
                     }
                     else //Hvis ikke PRV'en er under Tærskelværdien sættes deviationStartSample til null. 
@@ -143,11 +140,8 @@ namespace BusinessLogic
                     {
                         _deviationStartSample = null; //DeviationStartSample sættes til null.
                         _state = AlarmState.Monitoring; //Alarmstaten sættes til monitoring igen.
-
-                        string msg = $"[SNOOZE STOPPET -> NORMAL] Aktuel RMSSD: {CurrentPRV:F1} ms " + //Besked til consollen og debuggeren. ####### Ligegyldigt?
-                                     $"(steget over recovery-grænsen på {RecoveryThreshold:F1} ms / +15 % over tærskel)";
-                        Debug.WriteLine(msg);
-                        Console.WriteLine(msg);
+                        LogStatus($"[SNOOZE STOPPET -> NORMAL] Aktuel RMSSD: {CurrentPRV:F1} ms " +
+                                  $"(steget over recovery-grænsen på {RecoveryThreshold:F1} ms / +15 % over tærskel)");
                     }
                     break;
             }
@@ -156,8 +150,6 @@ namespace BusinessLogic
         {
             lock (_lock) //Sikre at kun en tråd kan køre metoden ad gangen. 
             {
-                _audioAlarm.IsActive = false; //Alarmerne sættes til at være inaktive.
-                _visualAlarm.IsActive = false;
                 _deviationStartSample = null; //Sættes til null
                 _audioAlarm.Stop(); //Stopper alarmerne
                 _visualAlarm.Stop();//Stopper alarmerne
@@ -220,6 +212,11 @@ namespace BusinessLogic
 
             AlarmTriggered?.Invoke(_audioAlarm);
             AlarmTriggered?.Invoke(_visualAlarm);
+        }
+        private static void LogStatus(string message)
+        {
+            Debug.WriteLine(message);
+            Console.WriteLine(message);
         }
     }
 }

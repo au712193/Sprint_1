@@ -74,10 +74,16 @@ namespace PresentationLayer.ViewModel
                 {
                     var room = Rooms.FirstOrDefault(r => r.RoomNumber == ConnectedRoomNumber);// Finder den PatientRoomViewModel, som repræsenterer den aktive stue (Stue 2), som MAUI overvåger
                     if (room is null) return;// Hvis der ikke findes en PatientRoomViewModel for den aktive stue, gør intet
-                    room.HasAlarm = true;// Opdaterer HasAlarm for den aktive stue, som MAUI overvåger
-                    room.IsAcknowledged = false;// Opdaterer IsAcknowledged for den aktive stue, som MAUI overvåger
-                    room.IsSnoozed = false;// Opdaterer IsSnoozed for den aktive stue, som MAUI overvåger
-                    _ = StartAlarmSoundAsync("BEEP_AND_KICK_k10.wav", 100); // Starter alarm.wav i loop
+                    if (alarm is VisualAlarm && alarm.IsActive)
+                    {
+                        room.HasAlarm = true;
+                        room.IsAcknowledged = false;
+                        room.IsSnoozed = false;
+                    }
+                    else if (alarm is AuditiveAlarm auditive && auditive.IsActive)
+                    {
+                        _ = StartAlarmSoundAsync(auditive.Sound, auditive.Volume);
+                    }
                 });
             };
         }
@@ -155,22 +161,15 @@ namespace PresentationLayer.ViewModel
             bool isSnoozed =// Tjekker om den nye status indikerer, at alarmen er sat på snooze (fx "Snoozed")
                 newStatus.Equals("Snoozed", StringComparison.OrdinalIgnoreCase);// Tjekker om den nye status indikerer, at alarmen er sat på snooze (fx "Snoozed")
 
-            if (alarmTriggered && !room.HasAlarm)// Hvis alarmen er udløst, og der ikke allerede er en aktiv alarm for den aktive stue (Stue 2), som MAUI overvåger
+            if (!alarmTriggered)
             {
-                room.HasAlarm = true;// Opdaterer HasAlarm for den aktive stue (Stue 2), som MAUI overvåger, så UI'et viser alarmen som aktiv
-                room.IsAcknowledged = false;// Opdaterer IsAcknowledged for den aktive stue (Stue 2), som MAUI overvåger, så UI'et viser alarmen som ikke kvitteret
-                room.IsSnoozed = false;// Opdaterer IsSnoozed for den aktive stue (Stue 2), som MAUI overvåger, så UI'et viser alarmen som ikke sat på snooze
-                _ = StartAlarmSoundAsync("BEEP_AND_KICK_k10.wav", 100); // Starter alarm.wav i loop
-            }
-            else if (!alarmTriggered)// Hvis alarmen ikke er udløst, og der allerede er en aktiv alarm for den aktive stue (Stue 2), som MAUI overvåger
-            {
-                room.HasAlarm = false;// Opdaterer HasAlarm for den aktive stue (Stue 2), som MAUI overvåger, så UI'et viser alarmen som inaktiv
-                room.IsSnoozed = isSnoozed;// Opdaterer IsSnoozed for den aktive stue (Stue 2), som MAUI overvåger, så UI'et viser alarmen som sat på snooze, hvis den nye status indikerer det
-                StopAlarmSound();// Stopper afspilningen af alarm.wav, hvis den er i gang
+                room.HasAlarm = false;
+                room.IsSnoozed = isSnoozed;
+                StopAlarmSound();
             }
 
-            OnPropertyChanged(nameof(ActiveDeviceCount));// Opdaterer ActiveDeviceCount og InactiveDeviceCount, når status og PRV for den aktive stue (Stue 2) ændres
-            OnPropertyChanged(nameof(InactiveDeviceCount));// Opdaterer ActiveDeviceCount og InactiveDeviceCount, når status og PRV for den aktive stue (Stue 2) ændres
+            OnPropertyChanged(nameof(ActiveDeviceCount));
+            OnPropertyChanged(nameof(InactiveDeviceCount));
         }
 
         private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)// Event handler, som opdaterer ActiveDeviceCount og InactiveDeviceCount, når IsConnected ændres for en PatientRoomViewModel i listen
