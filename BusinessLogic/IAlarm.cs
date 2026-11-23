@@ -9,9 +9,8 @@ namespace BusinessLogic
         DateTime Timestamp { get; set; }
         string Message { get; set; }
         bool IsActive { get; }
-        void Send()
-        {
+        void Send();
+        void Stop();
 
-        }
     }
 }

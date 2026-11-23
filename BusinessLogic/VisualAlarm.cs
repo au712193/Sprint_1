@@ -22,5 +22,9 @@ namespace BusinessLogic
             Timestamp = DateTime.Now;
             IsActive = true;
         }
+        public void Stop()
+        {
+            IsActive = false;
+        }
     }
 }

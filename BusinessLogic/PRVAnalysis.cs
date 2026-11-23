@@ -38,13 +38,13 @@ namespace BusinessLogic
         public bool IsAlarmTriggered => _state == AlarmState.AlarmActive;
         public bool IsSnoozed => _state == AlarmState.Snoozed;
 
-        public PRVAnalysis() //Konstructor
+        public PRVAnalysis()
         {
             _samplePeriodMs = 1000.0 / SampleRateHz; //Beregning af sampleperioden i MS.
             _requiredDeviationSamples = (long)(SampleRateHz * 30.0); //Beregner antal sampels der svarer til 30 sekunder. 200*30 = 6000 samples 
 
-            _audioAlarm = new AuditiveAlarm("PRV under tærskelværdi", 80, "alarm.wav"); //Alarm klasserne bliver vidst aldrig brugt rigtigt. #################################
-            _visualAlarm = new VisualAlarm("PRV under tærskelværdi", 100);
+            _audioAlarm = new AuditiveAlarm("PRV under tærskelværdi", 80, "BEEP_AND_KICK_k10.wav"); //Alarm klasserne bliver vidst aldrig brugt rigtigt. #################################
+            _visualAlarm = new VisualAlarm("PRV under tærskelværdi", 100); 
         }
 
         public void SetReferenceBaseline(double referenceRmssdMs) // Kaldes når ReferenceMeasurement er færdig og modtager den beregnede reference-RMSSD-værdi.
@@ -159,6 +159,8 @@ namespace BusinessLogic
                 _audioAlarm.IsActive = false; //Alarmerne sættes til at være inaktive.
                 _visualAlarm.IsActive = false;
                 _deviationStartSample = null; //Sættes til null
+                _audioAlarm.Stop(); //Stopper alarmerne
+                _visualAlarm.Stop();//Stopper alarmerne
 
                 if (CurrentPRV > 0 && CurrentPRV < RecoveryThreshold) // Hvis RMSSD er under +15 % grænsen, sættes alarmen til snooze-state
                 {
@@ -210,10 +212,14 @@ namespace BusinessLogic
             return Math.Sqrt(sumSquaredDiffs / (list.Count - 1)); //Kvadrerer summen af forskellen opløftet i 2'nden delt med antallet af pp-intervaller i listen - 1. 
         }
 
+        public event Action<IAlarm>? AlarmTriggered; //Event der kan bruges til at sende alarmen til MAUI.
         public void TriggerAlarm() //Alarm aktivering. ##################### I tvivl om man burde lave en fælles alarm aktivering eller bare bruge Send() metoden.
         {
             _audioAlarm.Send();
             _visualAlarm.Send();
+
+            AlarmTriggered?.Invoke(_audioAlarm);
+            AlarmTriggered?.Invoke(_visualAlarm);
         }
     }
 }

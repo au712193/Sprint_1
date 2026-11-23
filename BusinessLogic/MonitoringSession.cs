@@ -34,7 +34,8 @@ namespace BusinessLogic
             _prvAnalysis = new PRVAnalysis();
 
             WireEvents();
-        } 
+        }
+        public event Action<IAlarm>? AlarmTriggered;
 
         private void WireEvents() //Events håndtering
         {
@@ -44,6 +45,10 @@ namespace BusinessLogic
             _referenceMeasurement.ReferenceCompleted += referenceRmssd => //Når ReferenceMeasureMent er færdig sendes referenceværdien til prvAnalysis. 
             {
                 _prvAnalysis.SetReferenceBaseline(referenceRmssd);
+            };
+            _prvAnalysis.AlarmTriggered += alarm => //Når en alarm udløses, skal den sendes til MAUI.
+            {
+                AlarmTriggered?.Invoke(alarm);
             };
         }
 

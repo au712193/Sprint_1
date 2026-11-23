@@ -67,6 +67,19 @@ namespace PresentationLayer.ViewModel
                     OnPropertyChanged(nameof(InactiveDeviceCount));// Opdaterer ActiveDeviceCount og InactiveDeviceCount, når forbindelsen til patienten ændres
                 });
             };
+
+            _session.AlarmTriggered += alarm => // Tilføjer en event handler til AlarmTriggered, som opdaterer UI'et, når alarmen udløses
+            {
+                MainThread.BeginInvokeOnMainThread(() => // Opdaterer UI'et på hovedtråden, da AlarmTriggered kan blive kaldt fra en baggrundstråd
+                {
+                    var room = Rooms.FirstOrDefault(r => r.RoomNumber == ConnectedRoomNumber);// Finder den PatientRoomViewModel, som repræsenterer den aktive stue (Stue 2), som MAUI overvåger
+                    if (room is null) return;// Hvis der ikke findes en PatientRoomViewModel for den aktive stue, gør intet
+                    room.HasAlarm = true;// Opdaterer HasAlarm for den aktive stue, som MAUI overvåger
+                    room.IsAcknowledged = false;// Opdaterer IsAcknowledged for den aktive stue, som MAUI overvåger
+                    room.IsSnoozed = false;// Opdaterer IsSnoozed for den aktive stue, som MAUI overvåger
+                    _ = StartAlarmSoundAsync("BEEP_AND_KICK_k10.wav", 100); // Starter alarm.wav i loop
+                });
+            };
         }
 
         public string DepartmentName // Navnet på afdelingen, som vises i UI'et
@@ -114,19 +127,19 @@ namespace PresentationLayer.ViewModel
         public int InactiveDeviceCount =>// Returnerer antallet af inaktive enheder (stuer med patienter, som ikke er tilsluttet MAUI)
             Rooms.Count(room => !room.IsConnected);// Returnerer antallet af inaktive enheder (stuer med patienter, som ikke er tilsluttet MAUI)
 
-        public void Update(string status, double prv)// Opdaterer status og PRV for den aktive stue (Stue 2), som MAUI overvåger, og opdaterer UI'et på hovedtråden, hvis Update() kaldes fra en baggrundstråd
+        public void Update(string status, double prv, IAlarm? alarm = null)// Opdaterer status og PRV for den aktive stue (Stue 2), som MAUI overvåger, og opdaterer UI'et på hovedtråden, hvis Update() kaldes fra en baggrundstråd
         {
             if (MainThread.IsMainThread)// Opdaterer status og PRV for den aktive stue (Stue 2), som MAUI overvåger, og opdaterer UI'et på hovedtråden, hvis Update() kaldes fra en baggrundstråd
             {
-                SetValues(status, prv);// Opdaterer status og PRV for den aktive stue (Stue 2), som MAUI overvåger, og opdaterer UI'et på hovedtråden, hvis Update() kaldes fra en baggrundstråd
+                SetValues(status, prv, alarm);// Opdaterer status og PRV for den aktive stue (Stue 2), som MAUI overvåger, og opdaterer UI'et på hovedtråden, hvis Update() kaldes fra en baggrundstråd
             }
             else
             {
-                MainThread.BeginInvokeOnMainThread(() => SetValues(status, prv));// Opdaterer status og PRV for den aktive stue (Stue 2), som MAUI overvåger, og opdaterer UI'et på hovedtråden, hvis Update() kaldes fra en baggrundstråd
+                MainThread.BeginInvokeOnMainThread(() => SetValues(status, prv, alarm));// Opdaterer status og PRV for den aktive stue (Stue 2), som MAUI overvåger, og opdaterer UI'et på hovedtråden, hvis Update() kaldes fra en baggrundstråd
             }
         }
 
-        private void SetValues(string newStatus, double newPrv)// Opdaterer status og PRV for den aktive stue (Stue 2), som MAUI overvåger, og opdaterer UI'et på hovedtråden, hvis Update() kaldes fra en baggrundstråd
+        private void SetValues(string newStatus, double newPrv, IAlarm? newAlarm)// Opdaterer status og PRV for den aktive stue (Stue 2), som MAUI overvåger, og opdaterer UI'et på hovedtråden, hvis Update() kaldes fra en baggrundstråd
         {
             PatientRoomViewModel? room =// Finder den PatientRoomViewModel, som repræsenterer den aktive stue (Stue 2), som MAUI overvåger
                 Rooms.FirstOrDefault(r => r.RoomNumber == ConnectedRoomNumber);// Finder den PatientRoomViewModel, som repræsenterer den aktive stue (Stue 2), som MAUI overvåger
@@ -147,7 +160,7 @@ namespace PresentationLayer.ViewModel
                 room.HasAlarm = true;// Opdaterer HasAlarm for den aktive stue (Stue 2), som MAUI overvåger, så UI'et viser alarmen som aktiv
                 room.IsAcknowledged = false;// Opdaterer IsAcknowledged for den aktive stue (Stue 2), som MAUI overvåger, så UI'et viser alarmen som ikke kvitteret
                 room.IsSnoozed = false;// Opdaterer IsSnoozed for den aktive stue (Stue 2), som MAUI overvåger, så UI'et viser alarmen som ikke sat på snooze
-                _ = StartAlarmSoundAsync(); // Starter alarm.wav i loop
+                _ = StartAlarmSoundAsync("BEEP_AND_KICK_k10.wav", 100); // Starter alarm.wav i loop
             }
             else if (!alarmTriggered)// Hvis alarmen ikke er udløst, og der allerede er en aktiv alarm for den aktive stue (Stue 2), som MAUI overvåger
             {
@@ -178,25 +191,27 @@ namespace PresentationLayer.ViewModel
                 }
             }
         }
-        private async Task StartAlarmSoundAsync()// Starter alarm.wav i loop, hvis den ikke allerede afspilles, og håndterer eventuelle fejl ved afspilning
+        private async Task StartAlarmSoundAsync(string soundFileName, int volume)
         {
             try
             {
-                if (_alarmPlayer == null)// Hvis lydafspilleren ikke er initialiseret, åbnes alarm.wav fra app-pakken og oprettes en ny lydafspiller, som afspiller alarm.wav i loop
+                if (_alarmPlayer == null)
                 {
-                    var stream = await FileSystem.OpenAppPackageFileAsync("BEEP_AND_KICK_k10.wav"); // Åbner alarm.wav fra app-pakken og returnerer en Stream, som kan bruges til at afspille lyd
-                    _alarmPlayer = AudioManager.Current.CreatePlayer(stream);// Opretter en ny lydafspiller, som afspiller alarm.wav i loop
-                    _alarmPlayer.Loop = true;// Sætter Loop til true, så alarm.wav afspilles i loop
+                    var stream = await FileSystem.OpenAppPackageFileAsync(soundFileName);
+                    _alarmPlayer = AudioManager.Current.CreatePlayer(stream);
+                    _alarmPlayer.Loop = true;
                 }
 
-                if (!_alarmPlayer.IsPlaying)// Hvis alarm.wav ikke allerede afspilles, starter afspilleren
+                _alarmPlayer.Volume = Math.Clamp(volume / 100.0, 0.0, 1.0);
+
+                if (!_alarmPlayer.IsPlaying)
                 {
-                    _alarmPlayer.Play(); // Starter afspilleren, som afspiller alarm.wav i loop
+                    _alarmPlayer.Play();
                 }
             }
-            catch (Exception ex) 
+            catch (Exception ex)
             {
-                Console.WriteLine($"Kunne ikke afspille alarm.wav: {ex.Message}");
+                Console.WriteLine($"Kunne ikke afspille {soundFileName}: {ex.Message}");
             }
         }
         private void StopAlarmSound() // Stopper afspilningen af alarm.wav, hvis den er i gang, og håndterer eventuelle fejl ved afspilning
