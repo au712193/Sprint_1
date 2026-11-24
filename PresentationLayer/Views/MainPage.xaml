@@ -11,19 +11,36 @@
 
     <ContentPage.Resources>
 
+        <!-- Fælles typografi til tabeloverskrifterne -->
         <Style
             x:Key="TableHeaderStyle"
             TargetType="Label">
 
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontAttributes" Value="Bold" />
-            <Setter Property="TextColor" Value="#5E697A" />
-            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter
+                Property="FontSize"
+                Value="12" />
+
+            <Setter
+                Property="FontAttributes"
+                Value="Bold" />
+
+            <Setter
+                Property="TextColor"
+                Value="#5E697A" />
+
+            <Setter
+                Property="VerticalOptions"
+                Value="Center" />
 
         </Style>
 
     </ContentPage.Resources>
 
+    <!--
+        Siden består af:
+        1. Topbjælke
+        2. Hovedindhold
+    -->
     <Grid RowDefinitions="75,*">
 
         <!-- Topbjælke -->
@@ -33,6 +50,7 @@
             BackgroundColor="#1D2632"
             ColumnDefinitions="*,Auto">
 
+            <!-- Afdelingens navn -->
             <Label
                 Grid.Column="0"
                 Text="{Binding DepartmentName}"
@@ -41,6 +59,7 @@
                 TextColor="White"
                 VerticalOptions="Center" />
 
+            <!-- Bruger og tidspunkt -->
             <Label
                 Grid.Column="1"
                 Text="{Binding LoginText}"
@@ -50,6 +69,7 @@
 
         </Grid>
 
+        <!-- Hovedindhold -->
         <Grid
             Grid.Row="1"
             Padding="26,18,26,28"
@@ -69,6 +89,7 @@
                     TextColor="#22262D"
                     VerticalOptions="Center" />
 
+                <!-- Oversigt over aktive og inaktive devices -->
                 <VerticalStackLayout
                     Grid.Column="1"
                     Spacing="3">
@@ -104,34 +125,44 @@
                 Padding="18,13">
 
                 <Grid
-                    ColumnDefinitions="90,1.8*,2.6*,1.6*,1.5*,110"
+                    ColumnDefinitions="90,1.8*,2.6*,1.8*,1.5*,110"
                     ColumnSpacing="14">
 
-                    <Label Grid.Column="0"
-                           Text="STUE"
-                           Style="{StaticResource TableHeaderStyle}" />
+                    <Label
+                        Grid.Column="0"
+                        Text="STUE"
+                        Style="{StaticResource TableHeaderStyle}" />
 
-                    <Label Grid.Column="1"
-                           Text="PATIENT"
-                           Style="{StaticResource TableHeaderStyle}" />
+                    <Label
+                        Grid.Column="1"
+                        Text="PATIENT / MÅLINGER"
+                        Style="{StaticResource TableHeaderStyle}" />
 
-                    <Label Grid.Column="2"
-                           Text="FORBINDELSE"
-                           Style="{StaticResource TableHeaderStyle}" />
+                    <Label
+                        Grid.Column="2"
+                        Text="FORBINDELSE"
+                        Style="{StaticResource TableHeaderStyle}" />
 
-                    <Label Grid.Column="3"
-                           Text="ALARM"
-                           Style="{StaticResource TableHeaderStyle}" />
+                    <Label
+                        Grid.Column="3"
+                        Text="ALARMTILSTAND"
+                        Style="{StaticResource TableHeaderStyle}" />
 
-                    <Label Grid.Column="4"
-                           Text="KVITTERET"
-                           Style="{StaticResource TableHeaderStyle}" />
+                    <Label
+                        Grid.Column="4"
+                        Text="KVITTERET"
+                        Style="{StaticResource TableHeaderStyle}" />
+
+                    <Label
+                        Grid.Column="5"
+                        Text="HANDLING"
+                        Style="{StaticResource TableHeaderStyle}" />
 
                 </Grid>
 
             </Border>
 
-            <!-- Stuer -->
+            <!-- Liste over stuer -->
             <Border
                 Grid.Row="2"
                 Stroke="#DCE0E5"
@@ -149,12 +180,12 @@
 
                             <Grid
                                 Padding="18,10"
-                                MinimumHeightRequest="64"
-                                ColumnDefinitions="90,1.8*,2.6*,1.6*,1.5*,110"
+                                MinimumHeightRequest="76"
+                                ColumnDefinitions="90,1.8*,2.6*,1.8*,1.5*,110"
                                 ColumnSpacing="14"
                                 BackgroundColor="{Binding RowBackgroundColor}">
 
-                                <!-- Stue -->
+                                <!-- Stuenummer -->
                                 <Label
                                     Grid.Column="0"
                                     Text="{Binding RoomNumber}"
@@ -163,7 +194,7 @@
                                     TextColor="#242931"
                                     VerticalOptions="Center" />
 
-                                <!-- Patient -->
+                                <!-- Patient og fysiologiske målinger -->
                                 <VerticalStackLayout
                                     Grid.Column="1"
                                     Spacing="2"
@@ -175,10 +206,17 @@
                                         FontAttributes="Bold"
                                         TextColor="#282D35" />
 
+                                    <!-- Aktuel PRV/RMSSD -->
                                     <Label
                                         Text="{Binding CurrentPrvText}"
-                                        FontSize="10"
-                                        TextColor="#737B87" />
+                                        FontSize="11"
+                                        TextColor="#5E697A" />
+
+                                    <!-- Aktuel puls -->
+                                    <Label
+                                        Text="{Binding CurrentHeartRateText}"
+                                        FontSize="11"
+                                        TextColor="#5E697A" />
 
                                 </VerticalStackLayout>
 
@@ -202,47 +240,39 @@
 
                                 </HorizontalStackLayout>
 
-                                <!-- Alarm -->
+                                <!-- Alarmprioritet -->
                                 <Border
-    Grid.Column="3"
-    Padding="14,7"
-    StrokeThickness="0"
-    HorizontalOptions="Start"
-    VerticalOptions="Center">
+                                    Grid.Column="3"
+                                    Padding="14,8"
+                                    Stroke="#B8BEC7"
+                                    StrokeThickness="1"
+                                    BackgroundColor="{Binding AlarmBackgroundColor}"
+                                    HorizontalOptions="Start"
+                                    VerticalOptions="Center">
 
                                     <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="18" />
+                                        <RoundRectangle
+                                            CornerRadius="6" />
                                     </Border.StrokeShape>
 
-                                    <Border.Triggers>
-                                        <DataTrigger TargetType="Border" Binding="{Binding HasAlarm}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="#C62828" />
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Border" Binding="{Binding IsSnoozed}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="#F59E0B" />
-                                        </DataTrigger>
-                                    </Border.Triggers>
-
+                                    <!--
+                                        Teksten viser blandt andet:
+                                        Ingen alarm
+                                        LOW ALARM
+                                        MEDIUM ALARM
+                                        Alarm sat på pause
+                                    -->
                                     <Label
                                         Text="{Binding AlarmText}"
                                         FontSize="13"
                                         FontAttributes="Bold"
-                                        TextColor="#69727F">
-
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding HasAlarm}" Value="True">
-                                                <Setter Property="TextColor" Value="White" />
-                                            </DataTrigger>
-                                            <DataTrigger TargetType="Label" Binding="{Binding IsSnoozed}" Value="True">
-                                                <Setter Property="TextColor" Value="White" />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-
-                                    </Label>
+                                        TextColor="{Binding AlarmTextColor}"
+                                        HorizontalTextAlignment="Center"
+                                        VerticalTextAlignment="Center" />
 
                                 </Border>
 
-                                <!-- Kvitteret -->
+                                <!-- Kvitteringsstatus -->
                                 <Label
                                     Grid.Column="4"
                                     Text="{Binding AcknowledgementText}"
@@ -251,7 +281,7 @@
                                     TextColor="{Binding AcknowledgementColor}"
                                     VerticalOptions="Center" />
 
-                                <!-- Knap -->
+                                <!-- Alarmhandling -->
                                 <Button
                                     Grid.Column="5"
                                     Text="{Binding ActionButtonText}"
@@ -260,11 +290,12 @@
                                     BackgroundColor="{Binding ActionButtonColor}"
                                     TextColor="White"
                                     FontAttributes="Bold"
-                                    CornerRadius="8"
-                                    Padding="10,7"
+                                    CornerRadius="6"
+                                    Padding="10,8"
+                                    MinimumHeightRequest="42"
                                     VerticalOptions="Center" />
 
-                                <!-- Skillelinje -->
+                                <!-- Skillelinje mellem rækker -->
                                 <BoxView
                                     Grid.ColumnSpan="6"
                                     VerticalOptions="End"

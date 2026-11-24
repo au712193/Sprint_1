@@ -6,22 +6,32 @@ namespace BusinessLogic
 {
     public class VisualAlarm : IAlarm
     {
-        public DateTime Timestamp {  get; set; }
-        public string Message { get; set; }
-        public int Brightness { get; set; }
-        public bool IsActive { get; set; }
+        public DateTime Timestamp { get; private set; }
 
-        public VisualAlarm(string message, int brightness) 
+        public string Message { get; private set; } = string.Empty;
+
+        public int Brightness { get; }
+
+        public bool IsActive { get; private set; }
+
+        public AlarmController.AlarmPriority Priority { get; private set; }
+
+        public VisualAlarm(string message, int brightness)
         {
             Message = message;
             Brightness = brightness;
         }
-        
-        public void Send()
+
+        public void Send(
+            AlarmController.AlarmPriority priority,
+            string message)
         {
+            Priority = priority;
+            Message = message;
             Timestamp = DateTime.Now;
             IsActive = true;
         }
+
         public void Stop()
         {
             IsActive = false;

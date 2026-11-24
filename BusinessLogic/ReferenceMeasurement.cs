@@ -22,7 +22,8 @@ namespace BusinessLogic
         private const double SampleRateHz = 200;
 
         // Kaldes når optagelsen er færdig - giver reference-RMSSD i ms
-        public event Action<double>? ReferenceCompleted;
+        public double HeartRateBpm { get; private set; }
+        public event Action<ReferenceResult>? ReferenceCompleted;
 
         public ReferenceMeasurement(
             double warmupSeconds = 5,
@@ -38,6 +39,7 @@ namespace BusinessLogic
             _peakSamples.Clear(); //Clearer listen med Peaks.
             _firstSample = null; 
             RmssdMs = 0;
+            HeartRateBpm = 0;
             IsCompleted = false;
             IsRecording = true;
         }
@@ -61,12 +63,24 @@ namespace BusinessLogic
                 Finish();
         }
 
-        private void Finish() //Færdiggører målingen.
+        private void Finish()
         {
             IsRecording = false;
-            RmssdMs = PRVAnalysis.CalculatePRV(GetValidIntervalsMs());   //RMSSD beregnes over hele perioden ud fra alle de valide peak to peak intervaller, som er samlet i en liste. 
+
+            List<double> validIntervals = GetValidIntervalsMs();
+
+            RmssdMs = PRVAnalysis.CalculatePRV(validIntervals);
+            HeartRateBpm = PRVAnalysis.CalculateHeartRate(validIntervals);
+
             IsCompleted = true;
-            ReferenceCompleted?.Invoke(RmssdMs); //Fortæl at referencen er færdig.
+
+            ReferenceResult result = new ReferenceResult
+                {
+                    RmssdMs = RmssdMs,
+                    HeartRateBpm = HeartRateBpm
+                };
+
+            ReferenceCompleted?.Invoke(result);
         }
 
         private List<double> GetValidIntervalsMs()

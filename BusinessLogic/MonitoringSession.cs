@@ -14,13 +14,15 @@ namespace BusinessLogic
         private string _status = "Normal"; //Status sættes til "normal"
         public event Action<bool>? ConnectionChanged; //Event ConnectionChanged til socketserveren.
         private readonly object _observerLock = new(); //obeject af Observer, for at kunne lave en Lock.
+        private readonly AlarmController _alarmController;
 
         public MonitoringSession() //Parameterløs konstructor
         {
             _socketServer = new SocketServer();
             _peakDetector = new PeakDetector();
             _referenceMeasurement = new ReferenceMeasurement();
-            _prvAnalysis = new PRVAnalysis(); 
+            _prvAnalysis = new PRVAnalysis();
+            _alarmController = new AlarmController();
 
             WireEvents();
             _socketServer.Connect();
@@ -32,23 +34,19 @@ namespace BusinessLogic
             _peakDetector = new PeakDetector();
             _referenceMeasurement = new ReferenceMeasurement();
             _prvAnalysis = new PRVAnalysis();
+            _alarmController = new AlarmController();
 
             WireEvents();
-        }
-        public event Action<IAlarm>? AlarmTriggered;
+        } 
 
         private void WireEvents() //Events håndtering
         {
             _socketServer.DataReceived += HandleIncomingData; //Når socketserver modtager data skal HandleIncomingData kaldes.
             _socketServer.StatusChanged += HandleSocketStatusChanged; //Hvis status'en ændres skal handleSocketStatusChanged kaldes.
 
-            _referenceMeasurement.ReferenceCompleted += referenceRmssd => //Når ReferenceMeasureMent er færdig sendes referenceværdien til prvAnalysis. 
+            _referenceMeasurement.ReferenceCompleted += result =>
             {
-                _prvAnalysis.SetReferenceBaseline(referenceRmssd);
-            };
-            _prvAnalysis.AlarmTriggered += alarm => //Når en alarm udløses, skal den sendes til MAUI.
-            {
-                AlarmTriggered?.Invoke(alarm);
+                _alarmController.SetReferenceBaseline(result.RmssdMs, result.HeartRateBpm);
             };
         }
 
@@ -75,75 +73,97 @@ namespace BusinessLogic
             }
         }
 
-        public void Detach(IObserver observer) //################# 0 refs
+        private void Notify()
         {
-            lock (_observerLock) //Sørger for at kun én tråd ad gangen kan ændre observer-listen.
+            MonitoringData data = new MonitoringData
             {
-                _observers.Remove(observer); //Fjerner observer fra observerlisten.
-            }
-        }
+                Status = GetCurrentStatus(),
 
-        private void Notify(string status, double prv)
-        {
-            lock (_observerLock) //Sørger for at kun én tråd ad gangen kan ændre observer-listen.
+                PrvMs =
+                    _prvAnalysis.CurrentPRV,
+
+                HeartRateBpm =
+                    _prvAnalysis.CurrentHeartRate,
+
+                Priority =
+                    _alarmController.CurrentPriority,
+
+                IsSnoozed =
+                    _alarmController.IsSnoozed
+            };
+
+            lock (_observerLock)
             {
-                foreach (var observer in _observers) //For hver observer i observerlisten.
+                foreach (IObserver observer in _observers)
                 {
-                    observer.Update(status, prv);  //Skal observeren opdateres med status og prv. 
+                    observer.Update(data);
                 }
             }
         }
 
-        public void HandleIncomingData(long sample, double amplitude) 
+        public void HandleIncomingData(long sample, double amplitude)
         {
             if (!_referenceMeasurement.IsRecording && !_referenceMeasurement.IsCompleted) //Når der kommer data startes referencemålingen, hvis ikke referencemålingen allerede er i gang eller at den er færdig.
             {
-                _referenceMeasurement.Start(); 
+                _referenceMeasurement.Start();
             }
 
             long? peakSample = _peakDetector.FindPeak(sample, amplitude); //Undersøger om samplet indeholder et peak.
             _referenceMeasurement.AddSample(sample, peakSample);  //Sender sample og eventuelt peak videre til referencemålingen.
 
-            if (peakSample.HasValue) //Hvis der blev fundet et peak fortsættes PRV-beregningen
+            if (peakSample.HasValue)
             {
-                double prv = _prvAnalysis.AddPeak(peakSample.Value);  //Tilføjer det nye peak til PRV-analysen.
+                _prvAnalysis.AddPeak(peakSample.Value);
 
-                if (prv > 0) //Hvis prv'en bliver beregnet og er over 0, så GetCurrentStatus sættes til status.  
+                double prv =
+                    _prvAnalysis.CurrentPRV;
+
+                double heartRate =
+                    _prvAnalysis.CurrentHeartRate;
+
+                if (prv > 0 && heartRate > 0)
                 {
+                    _alarmController.Evaluate(
+                        peakSample.Value,
+                        prv,
+                        heartRate);
+
                     _status = GetCurrentStatus();
-                    Notify(_status, prv); //Fortæller til observers den nye status og prv.
+
+                    Notify();
                 }
             }
         }
 
-        public void CheckThreshold(double prv) //########################### 0 refs
-        {
-            _prvAnalysis.TriggerAlarm();
-            _status = GetCurrentStatus();
-            Notify(_status, prv);
-        }
-
         public void ResetAlarm()
         {
-            _prvAnalysis.ResetAlarm(); //Kvitterer/nulstiller alarmtilstanden.
-            _status = GetCurrentStatus(); //Henter den nye status efter nulstillingen.
-            Notify(_status, _prvAnalysis.CurrentPRV); //Opdaterer observers med den nye status.
+            _alarmController.ResetAlarm();
+
+            _status = GetCurrentStatus();
+
+            Notify();
         }
 
         private string GetCurrentStatus() // Returnerer den aktuelle status baseret på PRVAnalysis' alarmtilstand.
         {
-            if (_prvAnalysis.IsAlarmTriggered)
+            if (_alarmController.CurrentPriority ==
+                AlarmController.AlarmPriority.Medium)
             {
-                return "Alarm";
+                return "MediumAlarm";
             }
-            else if (_prvAnalysis.IsSnoozed)
+
+            if (_alarmController.CurrentPriority ==
+                AlarmController.AlarmPriority.Low)
+            {
+                return "LowAlarm";
+            }
+
+            if (_alarmController.IsSnoozed)
             {
                 return "Snoozed";
             }
-            else
-            {
-                return "Normal";
-            }
+
+            return "Normal";
         }
     }
 } 

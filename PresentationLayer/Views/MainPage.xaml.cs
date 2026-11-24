@@ -1,24 +1,38 @@
 ﻿using BusinessLogic;
 using PresentationLayer.ViewModel;
 
-namespace PresentationLayer.Views;
-
-public partial class MainPage : ContentPage
+namespace PresentationLayer.Views
 {
-    private readonly MonitoringSession _session;
-    private readonly MainViewModel _viewModel;
-
-    public MainPage()
+    public partial class MainPage : ContentPage
     {
-        InitializeComponent();
+        private readonly MonitoringSession _session;
+        private readonly MainViewModel _viewModel;
 
-        _viewModel = new MainViewModel();
-        _session = new MonitoringSession();
+        public MainPage()
+        {
+            InitializeComponent();
 
-        _viewModel.SetSession(_session);
-        _session.Attach(_viewModel);
+            // Opretter ViewModel, som indeholder de data,
+            // der vises på MainPage.
+            _viewModel = new MainViewModel();
 
-        BindingContext = _viewModel;
+            // Opretter overvågningssessionen.
+            // MonitoringSession forbinder PeakDetector,
+            // ReferenceMeasurement, PRVAnalysis og
+            // AlarmController.
+            _session = new MonitoringSession();
+
+            // Giver MainViewModel adgang til sessionen,
+            // så UI'et blandt andet kan nulstille alarmen.
+            _viewModel.SetSession(_session);
+
+            // Registrerer MainViewModel som observer.
+            // MainViewModel modtager herefter MonitoringData,
+            // når PRV, puls eller alarmtilstand opdateres.
+            _session.Attach(_viewModel);
+
+            // Forbinder MainViewModel med XAML-siden.
+            BindingContext = _viewModel;
+        }
     }
 }
-

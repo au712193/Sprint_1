@@ -26,7 +26,7 @@ namespace BusinessLogic
                 (long)(SampleRateHz * 0.35); //Dvs. den sikrer at der er 350 ms mellem hver peak. Meningen er, ikke at detektere doublet peaks. 350ms giver en puls på 170BPM.
         }
 
-        public long? FindPeak(long sample, double amplitude) //omskriv navn
+        public long? FindPeak(long sample, double amplitude)
         {
             if (!_hasFirstSample)
             {

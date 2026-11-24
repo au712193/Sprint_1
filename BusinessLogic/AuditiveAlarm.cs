@@ -6,24 +6,31 @@ namespace BusinessLogic
 {
     public class AuditiveAlarm : IAlarm
     {
-        public DateTime Timestamp { get; set; }
-        
-        public string Message { get; set; }
+        public DateTime Timestamp { get; private set; }
 
-        public int Volume { get; set; }
+        public string Message { get; private set; } = string.Empty;
 
-        public string Sound {  get; set; }
-        public bool IsActive { get; set; }
+        public int Volume { get; }
+
+        public string Sound { get; }
+
+        public bool IsActive { get; private set; }
+
+        public AlarmController.AlarmPriority Priority { get; private set; }
 
         public AuditiveAlarm(string message, int volume, string sound)
         {
             Message = message;
             Volume = volume;
             Sound = sound;
-        } 
+        }
 
-        public void Send()
+        public void Send(
+            AlarmController.AlarmPriority priority,
+            string message)
         {
+            Priority = priority;
+            Message = message;
             Timestamp = DateTime.Now;
             IsActive = true;
         }

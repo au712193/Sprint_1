@@ -2,9 +2,10 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace BusinessLogic;
-
-public interface IObserver
+namespace BusinessLogic
 {
-    void Update(string status, double prv, IAlarm? alarm = null);
+    public interface IObserver
+    {
+        void Update(MonitoringData data);
+    }
 }
