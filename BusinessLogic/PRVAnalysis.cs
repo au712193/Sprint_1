@@ -28,7 +28,7 @@ namespace BusinessLogic
             _samplePeriodMs = 1000.0 / SampleRateHz;
         }
 
-        public void AddPeak(long peakSample)
+        public void AddPeak(long peakSample) 
         {
             lock (_lock)
             {

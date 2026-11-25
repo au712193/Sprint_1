@@ -353,6 +353,7 @@ namespace BusinessLogic
             }
         }
 
+        public event Action<IAlarm>? AlarmTriggered;
         private void TriggerAlarm()
         {
             string message;
@@ -380,6 +381,9 @@ namespace BusinessLogic
             _visualAlarm.Send(
                 CurrentPriority,
                 message);
+
+            AlarmTriggered?.Invoke(_auditiveAlarm);
+            AlarmTriggered?.Invoke(_visualAlarm);
         }
     }
 }

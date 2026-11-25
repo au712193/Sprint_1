@@ -37,8 +37,10 @@ namespace BusinessLogic
             _alarmController = new AlarmController();
 
             WireEvents();
-        } 
+        }
 
+        public event Action<IAlarm>? AlarmTriggered;
+        
         private void WireEvents() //Events håndtering
         {
             _socketServer.DataReceived += HandleIncomingData; //Når socketserver modtager data skal HandleIncomingData kaldes.
@@ -47,6 +49,11 @@ namespace BusinessLogic
             _referenceMeasurement.ReferenceCompleted += result =>
             {
                 _alarmController.SetReferenceBaseline(result.RmssdMs, result.HeartRateBpm);
+            };
+
+            _alarmController.AlarmTriggered += alarm =>
+            {
+                AlarmTriggered?.Invoke(alarm);
             };
         }
 
