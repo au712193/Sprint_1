@@ -163,8 +163,8 @@ namespace PresentationLayer.ViewModel
             {
                 if (_alarmPlayer == null)
                 {
-                    Stream stream = await FileSystem.OpenAppPackageFileAsync("BEEP_AND_KICK_k10.wav");
-                    _alarmPlayer = AudioManager.Current.CreatePlayer(stream);
+                    string soundFileName = ResolveSoundFile(soundKey);
+                    _alarmPlayer = AudioManager.Current.CreatePlayer(soundFileName);
                     _alarmPlayer.Loop = true;
                 }
 
