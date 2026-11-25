@@ -20,11 +20,6 @@ namespace BusinessLogic
             Snoozed
         }
 
-        private AlarmState _state =
-            AlarmState.WaitingForReference;
-
-        public AlarmPriority CurrentPriority { get; private set; }
-            = AlarmPriority.None;
         private const double RmssdThresholdFactor = 0.60;
         private const double RmssdRecoveryFactor = 1.15;
         private const double HeartRateAlarmFactor = 1.20;
@@ -36,87 +31,55 @@ namespace BusinessLogic
         private readonly AuditiveAlarm _auditiveAlarm;
         private readonly VisualAlarm _visualAlarm;
         private readonly long _requiredDeviationSamples;
+
+        private AlarmState _state = AlarmState.WaitingForReference;
         private long? _prvDeviationStartSample;
         private long? _heartRateDeviationStartSample;
+
+        public event Action<IAlarm>? AlarmTriggered;
+
+        public AlarmPriority CurrentPriority { get; private set; } = AlarmPriority.None;
         public double BaselineRMSSD { get; private set; }
-
         public double BaselineHeartRate { get; private set; }
-
         public double CurrentPRV { get; private set; }
-
         public double CurrentHeartRate { get; private set; }
 
-        public double RmssdThreshold =>
-            BaselineRMSSD * RmssdThresholdFactor;
-
-        public double RmssdRecoveryThreshold =>
-            RmssdThreshold * RmssdRecoveryFactor;
-
-        public double HeartRateThreshold =>
-            BaselineHeartRate * HeartRateAlarmFactor;
-
-        public double HeartRateRecoveryThreshold =>
-            BaselineHeartRate * HeartRateRecoveryFactor;
-
-        public bool IsAlarmTriggered =>
-            _state == AlarmState.AlarmActive;
-
-        public bool IsSnoozed =>
-            _state == AlarmState.Snoozed;
-
-        public bool IsPrvThresholdExceeded =>
-            CurrentPRV > 0 &&
-            CurrentPRV < RmssdThreshold;
-
-        public bool IsHeartRateThresholdExceeded =>
-            CurrentHeartRate > 0 &&
-            CurrentHeartRate >= HeartRateThreshold;
+        public double RmssdThreshold => BaselineRMSSD * RmssdThresholdFactor;
+        public double RmssdRecoveryThreshold => RmssdThreshold * RmssdRecoveryFactor;
+        public double HeartRateThreshold => BaselineHeartRate * HeartRateAlarmFactor;
+        public double HeartRateRecoveryThreshold => BaselineHeartRate * HeartRateRecoveryFactor;
+        public bool IsSnoozed => _state == AlarmState.Snoozed;
+        public bool IsPrvThresholdExceeded => CurrentPRV > 0 && CurrentPRV < RmssdThreshold;
+        public bool IsHeartRateThresholdExceeded => CurrentHeartRate > 0 && CurrentHeartRate >= HeartRateThreshold;
 
         public AlarmController()
         {
-            _requiredDeviationSamples =
-                (long)(SampleRateHz * AlarmDelaySeconds);
-
-            _auditiveAlarm =
-                new AuditiveAlarm(
-                    "Ingen aktiv alarm",
-                    80,
-                    "alarm.wav");
-
-            _visualAlarm =
-                new VisualAlarm(
-                    "Ingen aktiv alarm",
-                    100);
+            _requiredDeviationSamples = (long)(SampleRateHz * AlarmDelaySeconds);
+            _auditiveAlarm = new AuditiveAlarm("Ingen aktiv alarm", 80, "StressAlarm");
+            _visualAlarm = new VisualAlarm("Ingen aktiv alarm", 100);
         }
 
-        public void SetReferenceBaseline(
-            double referenceRmssdMs,
-            double referenceHeartRateBpm)
+        public void SetReferenceBaseline(double referenceRmssdMs, double referenceHeartRateBpm)
         {
             lock (_lock)
             {
                 BaselineRMSSD = referenceRmssdMs;
                 BaselineHeartRate = referenceHeartRateBpm;
 
-                if (BaselineRMSSD > 0 &&
-                    BaselineHeartRate > 0)
+                if (BaselineRMSSD > 0 && BaselineHeartRate > 0)
                 {
                     _state = AlarmState.Monitoring;
                 }
 
                 Debug.WriteLine(
-                    $"[REFERENCE FÆRDIG] " +
-                    $"RMSSD: {BaselineRMSSD:F1} ms | " +
+                    $"[REFERENCE FÆRDIG] RMSSD: {BaselineRMSSD:F1} ms | " +
                     $"RMSSD-grænse: {RmssdThreshold:F1} ms | " +
                     $"Puls: {BaselineHeartRate:F1} BPM | " +
                     $"Pulsgrænse: {HeartRateThreshold:F1} BPM");
             }
         }
 
-        public void Evaluate(
-            long currentSample,
-            double currentPrv,
-            double currentHeartRate)
+        public void Evaluate(long currentSample, double currentPrv, double currentHeartRate)
         {
             lock (_lock)
             {
@@ -137,147 +100,53 @@ namespace BusinessLogic
                         break;
 
                     case AlarmState.Snoozed:
-                        EvaluateSnoozedState();
+                        if (HasRecovered())
+                        {
+                            ClearTimersAndPriority();
+                            _state = AlarmState.Monitoring;
+                        }
                         break;
                 }
             }
         }
 
-        private void UpdateDeviationTimers(long currentSample, bool prvExceeded, bool heartRateExceeded)
+        public void ResetAlarm()
         {
-            // RMSSD-timer
-            if (prvExceeded)
+            lock (_lock)
             {
-                if (!_prvDeviationStartSample.HasValue)
-                {
-                    _prvDeviationStartSample = currentSample;
-                }
-            }
-            else
-            {
-                // RMSSD er ikke længere under grænsen.
-                // Tiden for RMSSD-afvigelsen nulstilles.
-                _prvDeviationStartSample = null;
-            }
+                _auditiveAlarm.Stop();
+                _visualAlarm.Stop();
+                ClearTimersAndPriority();
 
-            // Pulstimer
-            if (heartRateExceeded)
-            {
-                if (!_heartRateDeviationStartSample.HasValue)
-                {
-                    _heartRateDeviationStartSample = currentSample;
-                }
-            }
-            else
-            {
-                // Pulsen er ikke længere over grænsen.
-                // Tiden for pulsafvigelsen nulstilles.
-                _heartRateDeviationStartSample = null;
+                _state = HasRecovered() ? AlarmState.Monitoring : AlarmState.Snoozed;
             }
         }
 
         private void EvaluateMonitoringState(long currentSample)
         {
-            if (CurrentPRV <= 0 ||
-                CurrentHeartRate <= 0)
+            if (CurrentPRV <= 0 || CurrentHeartRate <= 0)
             {
                 return;
             }
 
-            bool prvExceeded =
-                IsPrvThresholdExceeded;
+            var (prvLongEnough, hrLongEnough) = EvaluateTimers(currentSample);
+            CurrentPriority = DeterminePriority(prvLongEnough, hrLongEnough);
 
-            bool heartRateExceeded =
-                IsHeartRateThresholdExceeded;
-
-            // Opdaterer de to timere uafhængigt af hinanden.
-            UpdateDeviationTimers(
-                currentSample,
-                prvExceeded,
-                heartRateExceeded);
-
-            bool prvExceededLongEnough =
-                HasPrvExceededForRequiredTime(
-                    currentSample);
-
-            bool heartRateExceededLongEnough =
-                HasHeartRateExceededForRequiredTime(
-                    currentSample);
-
-            CurrentPriority = DeterminePriority(
-                prvExceededLongEnough,
-                heartRateExceededLongEnough);
-
-            // Ingen af parametrene har endnu overskredet
-            // deres grænse i 30 sekunder.
             if (CurrentPriority == AlarmPriority.None)
             {
                 return;
             }
 
             _state = AlarmState.AlarmActive;
-
             TriggerAlarm();
-        }
-
-        private bool HasPrvExceededForRequiredTime(long currentSample)
-        {
-            if (!_prvDeviationStartSample.HasValue)
-            {
-                return false;
-            }
-
-            long duration =
-                currentSample -
-                _prvDeviationStartSample.Value;
-
-            return duration >= _requiredDeviationSamples;
-        }
-
-        private bool HasHeartRateExceededForRequiredTime(long currentSample)
-        {
-            if (!_heartRateDeviationStartSample.HasValue)
-            {
-                return false;
-            }
-
-            long duration =
-                currentSample -
-                _heartRateDeviationStartSample.Value;
-
-            return duration >= _requiredDeviationSamples;
         }
 
         private void EvaluateActiveAlarm(long currentSample)
         {
-            bool prvExceeded =
-                IsPrvThresholdExceeded;
+            var (prvLongEnough, hrLongEnough) = EvaluateTimers(currentSample);
+            AlarmPriority newPriority = DeterminePriority(prvLongEnough, hrLongEnough);
 
-            bool heartRateExceeded =
-                IsHeartRateThresholdExceeded;
-
-            // Timerne skal fortsat opdateres,
-            // selvom en Low-alarm allerede er aktiv.
-            UpdateDeviationTimers(
-                currentSample,
-                prvExceeded,
-                heartRateExceeded);
-
-            bool prvExceededLongEnough =
-                HasPrvExceededForRequiredTime(
-                    currentSample);
-
-            bool heartRateExceededLongEnough =
-                HasHeartRateExceededForRequiredTime(
-                    currentSample);
-
-            AlarmPriority newPriority =
-                DeterminePriority(
-                    prvExceededLongEnough,
-                    heartRateExceededLongEnough);
-
-            // Alarmen må kun opgraderes automatisk.
-            // Den nedgraderes ikke fra Medium til Low.
+            // Alarmen må kun opgraderes automatisk (ikke nedgraderes fra Medium til Low)
             if (newPriority > CurrentPriority)
             {
                 CurrentPriority = newPriority;
@@ -285,23 +154,25 @@ namespace BusinessLogic
             }
         }
 
-        private void EvaluateSnoozedState()
+        private (bool prvLongEnough, bool hrLongEnough) EvaluateTimers(long currentSample)
         {
-            if (!HasRecovered())
-            {
-                return;
-            }
+            _prvDeviationStartSample = UpdateTimer(_prvDeviationStartSample, currentSample, IsPrvThresholdExceeded);
+            _heartRateDeviationStartSample = UpdateTimer(_heartRateDeviationStartSample, currentSample, IsHeartRateThresholdExceeded);
 
-            _prvDeviationStartSample = null;
-            _heartRateDeviationStartSample = null;
-
-            CurrentPriority = AlarmPriority.None;
-            _state = AlarmState.Monitoring;
+            return (
+                HasExceededForRequiredTime(_prvDeviationStartSample, currentSample),
+                HasExceededForRequiredTime(_heartRateDeviationStartSample, currentSample)
+            );
         }
 
-        private AlarmPriority DeterminePriority(
-            bool prvExceeded,
-            bool heartRateExceeded)
+        private static long? UpdateTimer(long? startSample, long currentSample, bool isExceeded) =>
+            isExceeded ? (startSample ?? currentSample) : null;
+
+        private bool HasExceededForRequiredTime(long? deviationStartSample, long currentSample) =>
+            deviationStartSample.HasValue &&
+            (currentSample - deviationStartSample.Value) >= _requiredDeviationSamples;
+
+        private static AlarmPriority DeterminePriority(bool prvExceeded, bool heartRateExceeded)
         {
             if (prvExceeded && heartRateExceeded)
             {
@@ -316,71 +187,30 @@ namespace BusinessLogic
             return AlarmPriority.None;
         }
 
-        private bool HasRecovered()
+        private bool HasRecovered() =>
+            CurrentPRV > 0 &&
+            CurrentPRV >= RmssdRecoveryThreshold &&
+            CurrentHeartRate > 0 &&
+            CurrentHeartRate <= HeartRateRecoveryThreshold;
+
+        private void ClearTimersAndPriority()
         {
-            bool prvRecovered =
-                CurrentPRV > 0 &&
-                CurrentPRV >= RmssdRecoveryThreshold;
-
-            bool heartRateRecovered =
-                CurrentHeartRate > 0 &&
-                CurrentHeartRate <=
-                HeartRateRecoveryThreshold;
-
-            return prvRecovered && heartRateRecovered;
+            _prvDeviationStartSample = null;
+            _heartRateDeviationStartSample = null;
+            CurrentPriority = AlarmPriority.None;
         }
 
-        public void ResetAlarm()
-        {
-            lock (_lock)
-            {
-                _auditiveAlarm.Stop();
-                _visualAlarm.Stop();
-
-                _prvDeviationStartSample = null;
-                _heartRateDeviationStartSample = null;
-
-                CurrentPriority = AlarmPriority.None;
-
-                if (HasRecovered())
-                {
-                    _state = AlarmState.Monitoring;
-                }
-                else
-                {
-                    _state = AlarmState.Snoozed;
-                }
-            }
-        }
-
-        public event Action<IAlarm>? AlarmTriggered;
         private void TriggerAlarm()
         {
-            string message;
-
-            if (CurrentPriority == AlarmPriority.Medium)
+            string message = CurrentPriority switch
             {
-                message =
-                    "Både RMSSD og puls overskrider grænserne";
-            }
-            else if (IsPrvThresholdExceeded)
-            {
-                message =
-                    "RMSSD er under alarmgrænsen";
-            }
-            else
-            {
-                message =
-                    "Pulsen er over alarmgrænsen";
-            }
+                AlarmPriority.Medium => "Både RMSSD og puls overskrider grænserne",
+                _ when IsPrvThresholdExceeded => "RMSSD er under alarmgrænsen",
+                _ => "Pulsen er over alarmgrænsen"
+            };
 
-            _auditiveAlarm.Send(
-                CurrentPriority,
-                message);
-
-            _visualAlarm.Send(
-                CurrentPriority,
-                message);
+            _auditiveAlarm.Send(CurrentPriority, message);
+            _visualAlarm.Send(CurrentPriority, message);
 
             AlarmTriggered?.Invoke(_auditiveAlarm);
             AlarmTriggered?.Invoke(_visualAlarm);
