@@ -9,6 +9,7 @@ namespace BusinessLogic
         public string Status { get; set; }
             = "Normal";
 
+        public int RoomNumber { get; set; }
         public double PrvMs { get; set; }
 
         public double HeartRateBpm { get; set; }

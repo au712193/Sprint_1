@@ -12,9 +12,8 @@ namespace PresentationLayer.ViewModel
 {
     public class MainViewModel : IObserver, INotifyPropertyChanged
     {
-        private const int ConnectedRoomNumber = 2;
+        private readonly Dictionary<int, MonitoringSession> _sessionsByRoom = new();
 
-        private MonitoringSession? _session;
         private IAudioPlayer? _alarmPlayer;
 
         private string _departmentName =
@@ -29,7 +28,7 @@ namespace PresentationLayer.ViewModel
         public MainViewModel()
         {
             PatientRoomViewModel connectedPatient =
-                new PatientRoomViewModel(ConnectedRoomNumber)
+                new PatientRoomViewModel(2)
                 {
                     PatientName = "Patient (Test)",
                     IsConnected = false,
@@ -48,8 +47,9 @@ namespace PresentationLayer.ViewModel
                 // Nulstiller alarmen i BusinessLogic.
                 // AlarmController vælger herefter Monitoring
                 // eller Snoozed afhængigt af PRV og puls.
-                _session?.ResetAlarm();
+                _sessionsByRoom?.Values.ToList().ForEach(s => s.ResetAlarm());
             };
+
 
             Rooms =
                 new ObservableCollection<PatientRoomViewModel>
@@ -98,15 +98,61 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        public void SetSession(MonitoringSession session)
+        public void RegisterSession(int roomNumber, MonitoringSession session)
         {
-            _session = session;
+            _sessionsByRoom[roomNumber] = session;
 
-            _session.ConnectionChanged += isConnected =>
+            PatientRoomViewModel? room = GetRoom(roomNumber);
+            if (room is not null)
+            {
+                room.PatientName = roomNumber == 2
+                    ? "Patient (Armbånd)"
+                    : "Patient (Mocktest)";
+
+                room.AlarmStopped += () =>
+                {
+                    StopAlarmSound();
+                    if (_sessionsByRoom.TryGetValue(roomNumber, out MonitoringSession? targetSession))
+                    {
+                        targetSession.ResetAlarm();
+                    }
+                };
+            }
+
+            session.ConnectionChanged += isConnected =>
             {
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    PatientRoomViewModel? room = GetConnectedRoom();
+                    PatientRoomViewModel? targetRoom = GetRoom(roomNumber);
+                    if (targetRoom is null) return;
+
+                    targetRoom.IsConnected = isConnected;
+                    targetRoom.ConnectionDetails = isConnected
+                        ? string.Empty
+                        : $"afbrudt {DateTime.Now:HH:mm}";
+
+                    UpdateDeviceCounts();
+                });
+            };
+
+            session.AlarmTriggered += alarm =>
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    HandleAlarm(roomNumber, alarm);
+                });
+            };
+        }
+
+        public void SetSession(int roomNumber, MonitoringSession session)
+        {
+            _sessionsByRoom[roomNumber] = session;
+
+            _sessionsByRoom[roomNumber].ConnectionChanged += isConnected =>
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    PatientRoomViewModel? room = GetRoom(roomNumber);
                     if (room is null)
                     {
                         return;
@@ -121,17 +167,17 @@ namespace PresentationLayer.ViewModel
                 });
             };
 
-            _session.AlarmTriggered += alarm =>
+            _sessionsByRoom[roomNumber].AlarmTriggered += alarm =>
             {
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    HandleAlarm(alarm);
+                    HandleAlarm(roomNumber, alarm);
                 });
             };
         }
-        private void HandleAlarm(IAlarm alarm)
+        private void HandleAlarm(int roomNumber, IAlarm alarm)
         {
-            PatientRoomViewModel? room = GetConnectedRoom();
+            PatientRoomViewModel? room = GetRoom(roomNumber);
             if (room is null || !alarm.IsActive)
             {
                 return;
@@ -269,7 +315,7 @@ namespace PresentationLayer.ViewModel
 
         private void SetValues(MonitoringData data)
         {
-            PatientRoomViewModel? room = GetConnectedRoom();
+            PatientRoomViewModel? room = GetRoom(data.RoomNumber);
             if (room is null)
             {
                 return;
@@ -288,8 +334,8 @@ namespace PresentationLayer.ViewModel
 
             UpdateDeviceCounts();
         }
-        private PatientRoomViewModel? GetConnectedRoom() =>
-            Rooms.FirstOrDefault(r => r.RoomNumber == ConnectedRoomNumber);
+        private PatientRoomViewModel? GetRoom(int roomNumber) =>
+        Rooms.FirstOrDefault(r => r.RoomNumber == roomNumber);
 
         private void UpdateDeviceCounts()
         {

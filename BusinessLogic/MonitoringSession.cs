@@ -16,9 +16,16 @@ namespace BusinessLogic
         private readonly object _observerLock = new(); //obeject af Observer, for at kunne lave en Lock.
         private readonly AlarmController _alarmController;
 
-        public MonitoringSession() //Parameterløs konstructor
+        public int RoomNumber { get; }
+
+        public MonitoringSession() : this(roomNumber: 2, port: 2000)
         {
-            _socketServer = new SocketServer();
+        }
+
+        public MonitoringSession(int roomNumber, int port)
+        {
+            RoomNumber = roomNumber;
+            _socketServer = new SocketServer(port);
             _peakDetector = new PeakDetector();
             _referenceMeasurement = new ReferenceMeasurement();
             _prvAnalysis = new PRVAnalysis();

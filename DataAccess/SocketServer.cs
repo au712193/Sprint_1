@@ -37,13 +37,13 @@ namespace DataAccess
             try // Opretter en TCP/IP-socket og binder den til port 2000
             {
                 IPAddress ipAddress = IPAddress.Any; // Lytter på alle tilgængelige netværksinterfaces
-                IPEndPoint ipEndPoint = new IPEndPoint(ipAddress, 2000); // Port 2000 er valgt til kommunikation med ESP32
+                IPEndPoint ipEndPoint = new IPEndPoint(ipAddress, _port); // Bruger den konfigurerede port
 
                 _listenerSocket = new Socket(ipEndPoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp); // Opretter en TCP-socket
                 _listenerSocket.Bind(ipEndPoint); // Binder socketen til den specificerede IP-adresse og port
                 _listenerSocket.Listen(10); // Starter lytning efter indkommende forbindelser med en backlog på 10
 
-                StatusChanged?.Invoke($"Lytter på port 2000 (venter på ESP32)..."); // Informerer om, at serveren er klar til at modtage forbindelser
+                StatusChanged?.Invoke($"Lytter på port {_port} (venter på ESP32)..."); // Informerer om, at serveren er klar til at modtage forbindelser
 
                 // Ydre løkke: Tillader ny klientforbindelse hvis ESP32 genstarter eller mister Wi-Fi
                 while (_isRunning) // Fortsætter med at lytte efter nye klientforbindelser, så længe serveren kører
@@ -93,13 +93,12 @@ namespace DataAccess
             catch (IOException) { }
             catch (SocketException) { }
         }
-     
+        private readonly int _port;
 
-        public void Stop() // Metode til at stoppe serveren og lukke forbindelser
+        public SocketServer(int port = 2000)
         {
-            _isRunning = false; // Indikerer, at serveren ikke længere kører
-            _clientHandler?.Close(); // Lukker klientforbindelsen, hvis den er oprettet
-            _listenerSocket?.Close(); // Lukker lytte-socketen, hvis den er oprettet
+            _port = port;
         }
+
     }
 }
