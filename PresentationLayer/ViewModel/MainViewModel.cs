@@ -39,18 +39,6 @@ namespace PresentationLayer.ViewModel
                     AlarmPriority = AlarmPriority.None
                 };
 
-            connectedPatient.AlarmStopped += () =>
-            {
-                // Stopper alarmlyden i PresentationLayer.
-                StopAlarmSound();
-
-                // Nulstiller alarmen i BusinessLogic.
-                // AlarmController vælger herefter Monitoring
-                // eller Snoozed afhængigt af PRV og puls.
-                _sessionsByRoom?.Values.ToList().ForEach(s => s.ResetAlarm());
-            };
-
-
             Rooms =
                 new ObservableCollection<PatientRoomViewModel>
                 {
@@ -98,7 +86,7 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        public void RegisterSession(int roomNumber, MonitoringSession session)
+        public void SetSession(int roomNumber, MonitoringSession session)
         {
             _sessionsByRoom[roomNumber] = session;
 
@@ -124,7 +112,10 @@ namespace PresentationLayer.ViewModel
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
                     PatientRoomViewModel? targetRoom = GetRoom(roomNumber);
-                    if (targetRoom is null) return;
+                    if (targetRoom is null)
+                    {
+                        return;
+                    }
 
                     targetRoom.IsConnected = isConnected;
                     targetRoom.ConnectionDetails = isConnected
@@ -144,37 +135,6 @@ namespace PresentationLayer.ViewModel
             };
         }
 
-        public void SetSession(int roomNumber, MonitoringSession session)
-        {
-            _sessionsByRoom[roomNumber] = session;
-
-            _sessionsByRoom[roomNumber].ConnectionChanged += isConnected =>
-            {
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    PatientRoomViewModel? room = GetRoom(roomNumber);
-                    if (room is null)
-                    {
-                        return;
-                    }
-
-                    room.IsConnected = isConnected;
-                    room.ConnectionDetails = isConnected
-                        ? string.Empty
-                        : $"afbrudt {DateTime.Now:HH:mm}";
-
-                    UpdateDeviceCounts();
-                });
-            };
-
-            _sessionsByRoom[roomNumber].AlarmTriggered += alarm =>
-            {
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    HandleAlarm(roomNumber, alarm);
-                });
-            };
-        }
         private void HandleAlarm(int roomNumber, IAlarm alarm)
         {
             PatientRoomViewModel? room = GetRoom(roomNumber);
@@ -204,13 +164,14 @@ namespace PresentationLayer.ViewModel
 
         private async Task StartAlarmSoundAsync(string soundKey, int volume)
         {
+            string soundFileName = ResolveSoundFile(soundKey);
 
             try
             {
                 if (_alarmPlayer == null)
                 {
-                    string soundFileName = ResolveSoundFile(soundKey);
-                    _alarmPlayer = AudioManager.Current.CreatePlayer(soundFileName);
+                    Stream stream = await FileSystem.OpenAppPackageFileAsync(soundFileName);
+                    _alarmPlayer = AudioManager.Current.CreatePlayer(stream);
                     _alarmPlayer.Loop = true;
                 }
 
@@ -223,7 +184,7 @@ namespace PresentationLayer.ViewModel
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Kunne ikke afspille {"BEEP_AND_KICK_k10.wav"}: {ex.Message}");
+                Console.WriteLine($"Kunne ikke afspille {soundFileName}: {ex.Message}");
             }
         }
 

@@ -16,7 +16,7 @@ namespace MockEsp32Test
         {
             string csvPath = Path.Combine(AppContext.BaseDirectory, "Test_PulsOgPRV.csv");
             const string host = "127.0.0.1";
-            const int port = 2000;
+            const int port = 2001;
             const double sampleRateHz = 200.0;                 // 200 Hz
             const double msPerSample = 1000.0 / sampleRateHz;  // 5.0 ms
 
@@ -36,7 +36,7 @@ namespace MockEsp32Test
             using var client = new TcpClient(host, port);
             using var writer = new StreamWriter(client.GetStream(), Encoding.UTF8) { AutoFlush = false };
 
-            Console.WriteLine("Forbundet til MAUI (Stue 2 er nu Aktiv)...");
+            Console.WriteLine("Forbundet til MAUI (Stue 3 er nu Aktiv)...");
             var sw = Stopwatch.StartNew();
             string lastPhase = "";
 

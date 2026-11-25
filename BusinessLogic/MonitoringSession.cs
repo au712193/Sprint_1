@@ -91,19 +91,12 @@ namespace BusinessLogic
         {
             MonitoringData data = new MonitoringData
             {
+                RoomNumber = RoomNumber,
                 Status = GetCurrentStatus(),
-
-                PrvMs =
-                    _prvAnalysis.CurrentPRV,
-
-                HeartRateBpm =
-                    _prvAnalysis.CurrentHeartRate,
-
-                Priority =
-                    _alarmController.CurrentPriority,
-
-                IsSnoozed =
-                    _alarmController.IsSnoozed
+                PrvMs = _prvAnalysis.CurrentPRV,
+                HeartRateBpm = _prvAnalysis.CurrentHeartRate,
+                Priority = _alarmController.CurrentPriority,
+                IsSnoozed = _alarmController.IsSnoozed
             };
 
             lock (_observerLock)
