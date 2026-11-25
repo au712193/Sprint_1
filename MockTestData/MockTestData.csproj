@@ -9,6 +9,9 @@
 
   <ItemGroup>
     <None Update="subject6_test_scenario.csv">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </None>
+    <None Update="Test_PulsOgPRV.csv">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
   </ItemGroup>

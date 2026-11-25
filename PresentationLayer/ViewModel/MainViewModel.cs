@@ -27,62 +27,23 @@ namespace PresentationLayer.ViewModel
 
         public MainViewModel()
         {
-            PatientRoomViewModel connectedPatient =
-                new PatientRoomViewModel(2)
+            Rooms = new ObservableCollection<PatientRoomViewModel>();
+
+            for (int roomNumber = 1; roomNumber <= 6; roomNumber++)
+            {
+                var room = new PatientRoomViewModel(roomNumber)
                 {
-                    PatientName = "Patient (Test)",
+                    PatientName = "Ledig stue",
                     IsConnected = false,
-                    ConnectionDetails = string.Empty,
+                    ConnectionDetails = "siden –",
                     HasAlarm = false,
                     IsAcknowledged = false,
                     IsSnoozed = false,
                     AlarmPriority = AlarmPriority.None
                 };
 
-            Rooms =
-                new ObservableCollection<PatientRoomViewModel>
-                {
-                    connectedPatient,
-
-                    new PatientRoomViewModel(1)
-                    {
-                        PatientName = "Ledig stue",
-                        IsConnected = false,
-                        ConnectionDetails = "siden –"
-                    },
-
-                    new PatientRoomViewModel(3)
-                    {
-                        PatientName = "Ledig stue",
-                        IsConnected = false,
-                        ConnectionDetails = "siden –"
-                    },
-
-                    new PatientRoomViewModel(4)
-                    {
-                        PatientName = "Ledig stue",
-                        IsConnected = false,
-                        ConnectionDetails = "siden –"
-                    },
-
-                    new PatientRoomViewModel(5)
-                    {
-                        PatientName = "Ledig stue",
-                        IsConnected = false,
-                        ConnectionDetails = "siden –"
-                    },
-
-                    new PatientRoomViewModel(6)
-                    {
-                        PatientName = "Ledig stue",
-                        IsConnected = false,
-                        ConnectionDetails = "siden –"
-                    }
-                };
-
-            foreach (PatientRoomViewModel room in Rooms)
-            {
                 room.PropertyChanged += OnRoomPropertyChanged;
+                Rooms.Add(room);
             }
         }
 
@@ -93,10 +54,6 @@ namespace PresentationLayer.ViewModel
             PatientRoomViewModel? room = GetRoom(roomNumber);
             if (room is not null)
             {
-                room.PatientName = roomNumber == 2
-                    ? "Patient (Armbånd)"
-                    : "Patient (Mocktest)";
-
                 room.AlarmStopped += () =>
                 {
                     StopAlarmSound();
@@ -118,10 +75,19 @@ namespace PresentationLayer.ViewModel
                     }
 
                     targetRoom.IsConnected = isConnected;
-                    targetRoom.ConnectionDetails = isConnected
-                        ? string.Empty
-                        : $"afbrudt {DateTime.Now:HH:mm}";
 
+                    if (isConnected)
+                    {
+                        targetRoom.PatientName = GetPatientNameForRoom(roomNumber);
+                        targetRoom.ConnectionDetails = string.Empty;
+                    }
+                    else
+                    {
+                        targetRoom.PatientName = "Ledig stue";
+                        targetRoom.ConnectionDetails = $"afbrudt {DateTime.Now:HH:mm}";
+                    }
+
+                    SortRooms();
                     UpdateDeviceCounts();
                 });
             };
@@ -133,6 +99,35 @@ namespace PresentationLayer.ViewModel
                     HandleAlarm(roomNumber, alarm);
                 });
             };
+        }
+
+        private static string GetPatientNameForRoom(int roomNumber) => roomNumber switch
+        {
+            2 => "Patient (Armbånd)",
+            3 => "Patient (MockTest)",
+            _ => $"Patient (Stue {roomNumber})"
+        };
+
+        private void SortRooms()
+        {
+            var sorted = Rooms
+                .OrderByDescending(r => r.HasAlarm)
+                .ThenByDescending(r => r.AlarmPriority)
+                .ThenByDescending(r => r.IsSnoozed)
+                .ThenByDescending(r => r.IsConnected)
+                .ThenBy(r => r.RoomNumber)
+                .ToList();
+
+            for (int targetIndex = 0; targetIndex < sorted.Count; targetIndex++)
+            {
+                PatientRoomViewModel item = sorted[targetIndex];
+                int currentIndex = Rooms.IndexOf(item);
+
+                if (currentIndex != targetIndex)
+                {
+                    Rooms.Move(currentIndex, targetIndex);
+                }
+            }
         }
 
         private void HandleAlarm(int roomNumber, IAlarm alarm)
@@ -147,6 +142,7 @@ namespace PresentationLayer.ViewModel
             {
                 room.AlarmPriority = alarm.Priority;
                 room.HasAlarm = true;
+                SortRooms();
                 room.IsAcknowledged = false;
                 room.IsSnoozed = false;
             }
@@ -285,6 +281,7 @@ namespace PresentationLayer.ViewModel
             room.CurrentPrv = data.PrvMs;
             room.CurrentHeartRate = data.HeartRateBpm;
             room.AlarmPriority = data.Priority;
+            SortRooms();
 
             if (data.Priority == AlarmPriority.None)
             {
