@@ -17,7 +17,7 @@ namespace PresentationLayer.ViewModel
         private IAudioPlayer? _alarmPlayer;
 
         private string _departmentName =
-            "Afsnit: Psykiatrisk Katrinebjerg";
+            "Afsnit: ETA Psyk";
 
         private string _loggedInUser =
             "Gruppe Eta";
