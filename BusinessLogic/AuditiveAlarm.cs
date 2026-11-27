@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace BusinessLogic
 {
@@ -12,22 +10,20 @@ namespace BusinessLogic
 
         public int Volume { get; }
 
-        public string Sound { get; }
+        public int RepeatIntervalMs { get; }
 
         public bool IsActive { get; private set; }
 
         public AlarmController.AlarmPriority Priority { get; private set; }
 
-        public AuditiveAlarm(string message, int volume, string sound)
+        public AuditiveAlarm(string message, int volume, int repeatIntervalMs)
         {
             Message = message;
             Volume = volume;
-            Sound = sound;
+            RepeatIntervalMs = repeatIntervalMs;
         }
 
-        public void Send(
-            AlarmController.AlarmPriority priority,
-            string message)
+        public void Send(AlarmController.AlarmPriority priority, string message)
         {
             Priority = priority;
             Message = message;
