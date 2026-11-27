@@ -20,7 +20,8 @@ namespace PresentationLayer.ViewModel
         private bool _hasAlarm;
         private bool _isAcknowledged;
         private bool _isSnoozed;
-
+        private bool _isBlinkOn = true;
+        private CancellationTokenSource? _blinkCts;
         private AlarmPriority _alarmPriority =
             AlarmPriority.None;
 
@@ -244,6 +245,45 @@ namespace PresentationLayer.ViewModel
             }
         }
 
+        private void UpdateBlinkingState()
+        {
+            // Blink så længe alarmen er aktiv og endnu ikke kvitteret
+            // (Fjern "&& !IsAcknowledged", hvis den skal blinke helt indtil "Stop alarm")
+            bool shouldBlink = HasAlarm && !IsAcknowledged;
+
+            if (shouldBlink && _blinkCts == null)
+            {
+                _blinkCts = new CancellationTokenSource();
+                _ = RunBlinkLoopAsync(_blinkCts.Token);
+            }
+            else if (!shouldBlink && _blinkCts != null)
+            {
+                _blinkCts.Cancel();
+                _blinkCts.Dispose();
+                _blinkCts = null;
+                _isBlinkOn = true;
+            }
+        }
+
+        private async Task RunBlinkLoopAsync(CancellationToken token)
+        {
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    _isBlinkOn = !_isBlinkOn;
+                    OnPropertyChanged(nameof(AlarmBackgroundColor));
+                    OnPropertyChanged(nameof(RowBackgroundColor));
+
+                    await Task.Delay(500, token);
+                }
+            }
+            catch (TaskCanceledException)
+            {
+                // Forventet når alarmen kvitteres eller stoppes
+            }
+        }
+
         public bool IsSnoozed
         {
             get => _isSnoozed;
@@ -290,18 +330,18 @@ namespace PresentationLayer.ViewModel
         {
             get
             {
-                if (HasAlarm &&
-                    AlarmPriority == AlarmPriority.Medium)
+                if (HasAlarm && AlarmPriority == AlarmPriority.Medium)
                 {
-                    // Medium priority: gul.
-                    return Color.FromArgb("#F5C400");
+                    return _isBlinkOn
+                        ? Color.FromArgb("#F5C400")
+                        : Color.FromArgb("#FDE68A");
                 }
 
-                if (HasAlarm &&
-                    AlarmPriority == AlarmPriority.Low)
+                if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
-                    // Low priority: cyan.
-                    return Color.FromArgb("#00A6B2");
+                    return _isBlinkOn
+                        ? Color.FromArgb("#00A6B2")
+                        : Color.FromArgb("#7AD3DA");
                 }
 
                 if (IsSnoozed)
@@ -383,20 +423,20 @@ namespace PresentationLayer.ViewModel
         {
             get
             {
-                if (HasAlarm &&
-                    AlarmPriority == AlarmPriority.Medium)
+                if (HasAlarm && AlarmPriority == AlarmPriority.Medium)
                 {
-                    return IsAcknowledged
-                        ? Color.FromArgb("#FFF5C2")
-                        : Color.FromArgb("#FFEA7A");
+                    if (IsAcknowledged) return Color.FromArgb("#FFF5C2");
+                    return _isBlinkOn
+                        ? Color.FromArgb("#FFEA7A")
+                        : Color.FromArgb("#FFF9DB");
                 }
 
-                if (HasAlarm &&
-                    AlarmPriority == AlarmPriority.Low)
+                if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
-                    return IsAcknowledged
-                        ? Color.FromArgb("#D7F2F4")
-                        : Color.FromArgb("#B8E7EA");
+                    if (IsAcknowledged) return Color.FromArgb("#D7F2F4");
+                    return _isBlinkOn
+                        ? Color.FromArgb("#B8E7EA")
+                        : Color.FromArgb("#EAF8F9");
                 }
 
                 if (IsSnoozed)
