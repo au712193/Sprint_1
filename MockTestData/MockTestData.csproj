@@ -8,11 +8,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Update="subject6_extended_mocktest_v2.csv">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
     <None Update="subject6_test_scenario.csv">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </None>
     <None Update="Test_PulsOgPRV.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </None>
   </ItemGroup>
 
