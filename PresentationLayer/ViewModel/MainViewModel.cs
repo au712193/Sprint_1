@@ -4,6 +4,7 @@ using Plugin.Maui.Audio;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Diagnostics;
 
 using AlarmPriority = BusinessLogic.AlarmController.AlarmPriority;
 
@@ -19,6 +20,9 @@ namespace PresentationLayer.ViewModel
         private string _departmentName = "Afsnit: ETA Psyk";
         private string _loggedInUser = "Gruppe Eta";
         private string _currentTime = DateTime.Now.ToString("HH:mm");
+        private IAudioPlayer? _lowAlarmPlayer;
+        private IAudioPlayer? _mediumAlarmPlayer;
+        private string? _activeAlarmFile;
 
         public MainViewModel()
         {
@@ -157,8 +161,38 @@ namespace PresentationLayer.ViewModel
             else if (alarm is AuditiveAlarm auditive)
             {
                 string soundFile = ResolveSoundFile(auditive.Priority);
+                
+                Debug.WriteLine(
+                    $"[AUDITIVE ALARM] Room={roomNumber} | Priority={auditive.Priority} | " +
+                    $"File={soundFile} | Volume={auditive.Volume} | IntervalMs={auditive.RepeatIntervalMs}");
                 StartAlarmSound(soundFile, auditive.Volume, auditive.RepeatIntervalMs);
+
             }
+        }
+        private async Task<IAudioPlayer?> GetOrCreatePlayerAsync(string fileName)
+        {
+            if (fileName == "LowPriorityAlarm.wav")
+            {
+                if (_lowAlarmPlayer == null)
+                {
+                    using Stream assetStream = await FileSystem.OpenAppPackageFileAsync(fileName);
+                    var memoryStream = new MemoryStream();
+                    await assetStream.CopyToAsync(memoryStream);
+                    memoryStream.Position = 0;
+                    _lowAlarmPlayer = AudioManager.Current.CreatePlayer(memoryStream);
+                }
+                return _lowAlarmPlayer;
+            }
+
+            if (_mediumAlarmPlayer == null)
+            {
+                using Stream assetStream = await FileSystem.OpenAppPackageFileAsync(fileName);
+                var memoryStream = new MemoryStream();
+                await assetStream.CopyToAsync(memoryStream);
+                memoryStream.Position = 0;
+                _mediumAlarmPlayer = AudioManager.Current.CreatePlayer(memoryStream);
+            }
+            return _mediumAlarmPlayer;
         }
 
         private static string ResolveSoundFile(AlarmPriority priority) => priority switch
@@ -168,9 +202,24 @@ namespace PresentationLayer.ViewModel
             _ => "LowPriorityAlarm.wav"
         };
 
+        private void StopAlarmSoundIfNoUnacknowledgedAlarms()
+        {
+            if (!Rooms.Any(r => r.HasAlarm && !r.IsAcknowledged))
+            {
+                StopAlarmSound();
+            }
+        }
+
         private void StartAlarmSound(string fileName, int volume, int repeatIntervalMs)
         {
+            // Genstart ikke loopet, hvis præcis denne alarmlyd allerede kører
+            if (_alarmLoopCts != null && _activeAlarmFile == fileName)
+            {
+                return;
+            }
+
             StopAlarmSound();
+            _activeAlarmFile = fileName;
             _alarmLoopCts = new CancellationTokenSource();
             _ = StartAlarmLoopAsync(fileName, volume, repeatIntervalMs, _alarmLoopCts.Token);
         }
@@ -195,16 +244,22 @@ namespace PresentationLayer.ViewModel
         {
             try
             {
-                Stream stream = await FileSystem.OpenAppPackageFileAsync(fileName);
-                _alarmPlayer?.Stop();
-                _alarmPlayer?.Dispose();
-                _alarmPlayer = AudioManager.Current.CreatePlayer(stream);
+                IAudioPlayer? player = await GetOrCreatePlayerAsync(fileName);
+                if (player == null)
+                {
+                    return;
+                }
+
+                _alarmPlayer = player;
+                _alarmPlayer.Stop();
+                _alarmPlayer.Seek(0);
                 _alarmPlayer.Volume = Math.Clamp(volume / 100.0, 0.0, 1.0);
                 _alarmPlayer.Play();
+                Debug.WriteLine($"[AUDIO] Afspiller nu: {fileName} (IsPlaying={_alarmPlayer.IsPlaying}, Duration={_alarmPlayer.Duration})");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Kunne ikke afspille {fileName}: {ex.Message}");
+                Debug.WriteLine($"[AUDIO FEJL] {fileName}: {ex}");
             }
         }
 
@@ -278,9 +333,14 @@ namespace PresentationLayer.ViewModel
 
             if (data.Priority == AlarmPriority.None)
             {
+                bool hadAlarm = room.HasAlarm;
                 room.HasAlarm = false;
                 room.IsSnoozed = data.IsSnoozed;
-                StopAlarmSoundIfNoUnacknowledgedAlarms();
+
+                if (hadAlarm)
+                {
+                    StopAlarmSoundIfNoUnacknowledgedAlarms();
+                }
             }
 
             UpdateDeviceCounts();
@@ -311,17 +371,10 @@ namespace PresentationLayer.ViewModel
                 }
             }
         }
-
-        private void StopAlarmSoundIfNoUnacknowledgedAlarms()
-        {
-            if (!Rooms.Any(r => r.HasAlarm && !r.IsAcknowledged))
-            {
-                StopAlarmSound();
-            }
-        }
-
         private void StopAlarmSound()
         {
+            Debug.WriteLine($"[AUDIO STOP] Stopper aktiv lyd: {_activeAlarmFile}");
+            _activeAlarmFile = null;
             _alarmLoopCts?.Cancel();
             _alarmLoopCts?.Dispose();
             _alarmLoopCts = null;
@@ -329,11 +382,9 @@ namespace PresentationLayer.ViewModel
             if (_alarmPlayer != null)
             {
                 _alarmPlayer.Stop();
-                _alarmPlayer.Dispose();
                 _alarmPlayer = null;
             }
         }
-
         public event PropertyChangedEventHandler? PropertyChanged;
 
         protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
