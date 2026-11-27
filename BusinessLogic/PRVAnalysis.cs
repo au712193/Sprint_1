@@ -8,19 +8,13 @@ namespace BusinessLogic
     {
         private const double SampleRateHz = 200.0;
         private const int MaximumIntervalCount = 30;
-
         private readonly object _lock = new();
         private readonly Queue<double> _ppIntervalsMs = new();
         private readonly double _samplePeriodMs;
-
         private long? _lastPeakSample;
-
         public double LatestPeakToPeakMs { get; private set; }
-
         public double CurrentPRV { get; private set; }
-
         public double CurrentMeanPP { get; private set; }
-
         public double CurrentHeartRate { get; private set; }
 
         public PRVAnalysis()
@@ -38,9 +32,7 @@ namespace BusinessLogic
                     return;
                 }
 
-                double ppMs =
-                    (peakSample - _lastPeakSample.Value) *
-                    _samplePeriodMs;
+                double ppMs = (peakSample - _lastPeakSample.Value) *  _samplePeriodMs;
 
                 _lastPeakSample = peakSample;
 
@@ -59,8 +51,7 @@ namespace BusinessLogic
 
                 CurrentPRV = CalculatePRV(_ppIntervalsMs);
                 CurrentMeanPP = _ppIntervalsMs.Average();
-                CurrentHeartRate =
-                    CalculateHeartRate(_ppIntervalsMs);
+                CurrentHeartRate = CalculateHeartRate(_ppIntervalsMs);
             }
         }
 
@@ -73,17 +64,11 @@ namespace BusinessLogic
 
             if (_ppIntervalsMs.Count >= 5)
             {
-                List<double> sortedIntervals =
-                    _ppIntervalsMs
-                        .TakeLast(5)
-                        .OrderBy(interval => interval)
-                        .ToList();
+                List<double> sortedIntervals = _ppIntervalsMs.TakeLast(5).OrderBy(interval => interval).ToList();
 
-                double median =
-                    sortedIntervals[sortedIntervals.Count / 2];
+                double median = sortedIntervals[sortedIntervals.Count / 2];
 
-                double relativeDifference =
-                    Math.Abs(ppMs - median) / median;
+                double relativeDifference = Math.Abs(ppMs - median) / median;
 
                 if (relativeDifference > 0.30)
                 {
@@ -94,8 +79,7 @@ namespace BusinessLogic
             return true;
         }
 
-        public static double CalculatePRV(
-            IEnumerable<double> ppIntervals)
+        public static double CalculatePRV(IEnumerable<double> ppIntervals)
         {
             List<double> intervals = ppIntervals.ToList();
 
@@ -120,8 +104,7 @@ namespace BusinessLogic
                 (intervals.Count - 1));
         }
 
-        public static double CalculateHeartRate(
-            IEnumerable<double> ppIntervalsMs)
+        public static double CalculateHeartRate(IEnumerable<double> ppIntervalsMs)
         {
             List<double> validIntervals =
                 ppIntervalsMs
