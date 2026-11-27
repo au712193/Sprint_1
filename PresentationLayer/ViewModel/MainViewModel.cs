@@ -13,10 +13,8 @@ namespace PresentationLayer.ViewModel
     public class MainViewModel : IObserver, INotifyPropertyChanged
     {
         private readonly Dictionary<int, MonitoringSession> _sessionsByRoom = new();
-
         private CancellationTokenSource? _alarmLoopCts;
         private IAudioPlayer? _alarmPlayer;
-
         private string _departmentName = "Afsnit: ETA Psyk";
         private string _loggedInUser = "Gruppe Eta";
         private string _currentTime = DateTime.Now.ToString("HH:mm");
@@ -360,8 +358,8 @@ namespace PresentationLayer.ViewModel
             {
                 Debug.WriteLine($"[UI LAG Stue {data.RoomNumber}] Ventetid={waitMs:F1} ms | UI-tid={workMs:F1} ms | Kø={remaining}");
             }
-            Debug.WriteLine($"[VM SETVALUES R{data.RoomNumber}] {DateTime.Now:HH:mm:ss.fff} | " +
-            $"PRV={data.PrvMs:F1} | Puls={data.HeartRateBpm:F1} | wait={waitMs:F1}ms | work={workMs:F1}ms | kø={remaining}");
+
+            Debug.WriteLine($"[DATA] Stue {data.RoomNumber} | PRV={data.PrvMs:F1} | Puls={data.HeartRateBpm:F1} | Prio={data.Priority} | Snooze={data.IsSnoozed}");
         }
 
         private PatientRoomViewModel? GetRoom(int roomNumber) =>

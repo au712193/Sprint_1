@@ -134,6 +134,8 @@ namespace BusinessLogic
 
                     _status = GetCurrentStatus();
 
+                    Debug.WriteLine($"[SESSION] Stue {RoomNumber} | Sample={peakSample.Value} | PRV={prv:F1} | Puls={heartRate:F1} | Status={GetCurrentStatus()}");
+                    
                     Notify();
                 }
                 if (sample % 200 == 0)
