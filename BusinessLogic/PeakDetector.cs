@@ -13,17 +13,14 @@ namespace BusinessLogic
         private double _prevAmplitude;
         private double _localMax;
         private double _localMin;
-
-        // Sættes langt tilbage så første peak altid accepteres. Sørger egentligt bare for at det allerførste peak ikke bliver sorteret væk.
-        private long _lastPeakSample = -1000000;
+        private long _lastPeakSample = -1000000; // Sættes langt tilbage så første peak altid accepteres. Sørger egentligt bare for at det allerførste peak ikke bliver sorteret væk.
         private const double SampleRateHz = 200;
         private readonly long _minimumPeakDistanceSamples;
 
         public PeakDetector()
         {
             // 350 ms mellem peaks
-            _minimumPeakDistanceSamples =
-                (long)(SampleRateHz * 0.35); //Dvs. den sikrer at der er 350 ms mellem hver peak. Meningen er, ikke at detektere doublet peaks. 350ms giver en puls på 170BPM.
+            _minimumPeakDistanceSamples = (long)(SampleRateHz * 0.35); //Dvs. den sikrer at der er 350 ms mellem hver peak. Meningen er, ikke at detektere doublet peaks. 350ms giver en puls på 170BPM.
         }
 
         public long? FindPeak(long sample, double amplitude)

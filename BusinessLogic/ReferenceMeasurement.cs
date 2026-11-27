@@ -8,21 +8,16 @@ namespace BusinessLogic
     {
         private const double MinIntervalMs = 400.0;   // samme grænser som PRVAnalysis
         private const double MaxIntervalMs = 1500.0; 
-
         private readonly long _warmupSamples;     // samples der ignoreres i starten
         private readonly long _durationSamples;   // samples der optages
         private readonly double _samplePeriodMs;  // tid mellem samples i ms
-
         private readonly List<long> _peakSamples = new(); //Liste med Peaks i samples
         private long? _firstSample; 
-
         public bool IsRecording { get; private set; }
         public bool IsCompleted { get; private set; }
         public double RmssdMs { get; private set; }
         private const double SampleRateHz = 200;
-
-        // Kaldes når optagelsen er færdig - giver reference-RMSSD i ms
-        public double HeartRateBpm { get; private set; }
+        public double HeartRateBpm { get; private set; } // Kaldes når optagelsen er færdig - giver reference-RMSSD i ms
         public event Action<ReferenceResult>? ReferenceCompleted;
 
         public ReferenceMeasurement(
@@ -63,26 +58,6 @@ namespace BusinessLogic
                 Finish();
         }
 
-        private void Finish()
-        {
-            IsRecording = false;
-
-            List<double> validIntervals = GetValidIntervalsMs();
-
-            RmssdMs = PRVAnalysis.CalculatePRV(validIntervals);
-            HeartRateBpm = PRVAnalysis.CalculateHeartRate(validIntervals);
-
-            IsCompleted = true;
-
-            ReferenceResult result = new ReferenceResult
-                {
-                    RmssdMs = RmssdMs,
-                    HeartRateBpm = HeartRateBpm
-                };
-
-            ReferenceCompleted?.Invoke(result);
-        }
-
         private List<double> GetValidIntervalsMs()
         {
             var intervals = new List<double>(); //Opretter tom liste til at gemme intervallerne
@@ -96,6 +71,26 @@ namespace BusinessLogic
             }
 
             return intervals; //Retunerer listen intervals. 
+        }
+
+        private void Finish()
+        {
+            IsRecording = false;
+
+            List<double> validIntervals = GetValidIntervalsMs();
+
+            RmssdMs = PRVAnalysis.CalculatePRV(validIntervals);
+            HeartRateBpm = PRVAnalysis.CalculateHeartRate(validIntervals);
+
+            IsCompleted = true;
+
+            ReferenceResult result = new ReferenceResult
+            {
+                RmssdMs = RmssdMs,
+                HeartRateBpm = HeartRateBpm
+            };
+
+            ReferenceCompleted?.Invoke(result);
         }
     }
 }
