@@ -14,7 +14,7 @@ namespace MockEsp32Test
     {
         static void Main()
         {
-            string csvPath = Path.Combine(AppContext.BaseDirectory, "Test_PulsOgPRV.csv");
+            string csvPath = Path.Combine(AppContext.BaseDirectory, "Test_Kun_Puls.csv");
             const string host = "127.0.0.1";
             const int port = 2000;
             const double sampleRateHz = 200.0;                 // 200 Hz
