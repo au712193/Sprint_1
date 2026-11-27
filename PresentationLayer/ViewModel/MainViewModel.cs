@@ -306,25 +306,34 @@ namespace PresentationLayer.ViewModel
 
         public int InactiveDeviceCount => Rooms.Count(room => !room.IsConnected);
 
+        private int _pendingUiUpdates = 0;
+
         public void Update(MonitoringData data)
         {
+            int queueDepth = Interlocked.Increment(ref _pendingUiUpdates);
+            long queuedAtMs = Stopwatch.GetTimestamp();
+
             if (MainThread.IsMainThread)
             {
-                SetValues(data);
+                SetValues(data, queueDepth, queuedAtMs);
             }
             else
             {
-                MainThread.BeginInvokeOnMainThread(() => SetValues(data));
+                MainThread.BeginInvokeOnMainThread(() => SetValues(data, queueDepth, queuedAtMs));
             }
         }
 
-        private void SetValues(MonitoringData data)
+        private void SetValues(MonitoringData data, int queueDepth, long queuedAtMs)
         {
             PatientRoomViewModel? room = GetRoom(data.RoomNumber);
             if (room is null)
             {
+                Interlocked.Decrement(ref _pendingUiUpdates);
                 return;
             }
+
+            double waitMs = Stopwatch.GetElapsedTime(queuedAtMs).TotalMilliseconds;
+            long startWork = Stopwatch.GetTimestamp();
 
             room.CurrentPrv = data.PrvMs;
             room.CurrentHeartRate = data.HeartRateBpm;
@@ -336,7 +345,6 @@ namespace PresentationLayer.ViewModel
                 bool hadAlarm = room.HasAlarm;
                 room.HasAlarm = false;
                 room.IsSnoozed = data.IsSnoozed;
-
                 if (hadAlarm)
                 {
                     StopAlarmSoundIfNoUnacknowledgedAlarms();
@@ -344,6 +352,14 @@ namespace PresentationLayer.ViewModel
             }
 
             UpdateDeviceCounts();
+
+            double workMs = Stopwatch.GetElapsedTime(startWork).TotalMilliseconds;
+            int remaining = Interlocked.Decrement(ref _pendingUiUpdates);
+
+            if (waitMs > 50 || workMs > 20 || remaining > 2)
+            {
+                Debug.WriteLine($"[UI LAG Stue {data.RoomNumber}] Ventetid={waitMs:F1} ms | UI-tid={workMs:F1} ms | Kø={remaining}");
+            }
         }
 
         private PatientRoomViewModel? GetRoom(int roomNumber) =>

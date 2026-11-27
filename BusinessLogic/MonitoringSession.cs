@@ -1,6 +1,7 @@
 ﻿using DataAccess;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace BusinessLogic
 {
@@ -134,6 +135,15 @@ namespace BusinessLogic
                     _status = GetCurrentStatus();
 
                     Notify();
+                }
+                if (sample % 200 == 0)
+                {
+                    Debug.WriteLine($"[SESSION R{RoomNumber}] sample={sample}, amp={amplitude:F2}, peak={peakSample?.ToString() ?? "-"}");
+                }
+
+                if (peakSample.HasValue)
+                {
+                    Debug.WriteLine($"[PEAK R{RoomNumber}] peakSample={peakSample.Value}, prv={_prvAnalysis.CurrentPRV:F1}, hr={_prvAnalysis.CurrentHeartRate:F1}");
                 }
             }
         }

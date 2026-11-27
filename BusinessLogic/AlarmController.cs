@@ -15,7 +15,7 @@ namespace BusinessLogic
         private const double AlarmDelaySeconds = 1.0;
 
         private const int LowAlarmVolume = 90;
-        private const int LowAlarmIntervalMs = 2000;
+        private const int LowAlarmIntervalMs = 20000;
         private const int MediumAlarmVolume = 90;
         private const int MediumAlarmIntervalMs = 10000;
 

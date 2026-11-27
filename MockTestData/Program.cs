@@ -20,16 +20,9 @@ namespace MockEsp32Test
             const double sampleRateHz = 200.0;                 // 200 Hz
             const double msPerSample = 1000.0 / sampleRateHz;  // 5.0 ms
 
-            var rows = File.ReadLines(csvPath)
-                .Skip(1)
-                .Where(l => !string.IsNullOrWhiteSpace(l))
-                .Select(l => l.Split(','))
-                .Select(c => (
-                    Rmssd: double.Parse(c[0], CultureInfo.InvariantCulture),
-                    MeanHr: double.Parse(c[3], CultureInfo.InvariantCulture),
-                    Phase: c[4].Trim()
-                ))
-                .ToList();
+            var rows = File.ReadLines(csvPath).Skip(1).Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Split(','))
+                .Select(c => (Rmssd: double.Parse(c[0], CultureInfo.InvariantCulture), 
+                 MeanHr: double.Parse(c[3], CultureInfo.InvariantCulture),Phase: c[4].Trim())).ToList();
 
             double[] signal = Build200HzSignal(rows, sampleRateHz);
 
