@@ -11,7 +11,6 @@ namespace BusinessLogic.Test
         {
             var intervals = new List<double>
         {
-            1000,
             1000
         };
 

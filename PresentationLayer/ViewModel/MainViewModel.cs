@@ -4,14 +4,13 @@ using Plugin.Maui.Audio;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-
-using AlarmPriority =
-    BusinessLogic.AlarmController.AlarmPriority;
+using AlarmPriority = BusinessLogic.AlarmController.AlarmPriority;
 
 namespace PresentationLayer.ViewModel
 {
     public class MainViewModel : IObserver, INotifyPropertyChanged
     {
+        private CancellationTokenSource? _alarmLoopCts;
         private const int ConnectedRoomNumber = 2;
 
         private MonitoringSession? _session;
@@ -263,14 +262,18 @@ namespace PresentationLayer.ViewModel
 
             if (alarmActivated || alarmEscalated)
             {
-                room.HasAlarm = true;
-
                 // En ny eller eskaleret alarm skal
                 // kvitteres af personalet.
+                room.HasAlarm = true;
                 room.IsAcknowledged = false;
                 room.IsSnoozed = false;
 
-                StartAlarmSound();
+                if (alarmEscalated)
+                {
+                    StopAlarmSound();
+                }
+
+                StartAlarmSound(data.Priority);
             }
             else if (alarmTriggered)
             {
@@ -330,50 +333,88 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        private void StartAlarmSound()
+        private void StartAlarmSound(AlarmPriority priority)
         {
-            // Starter den asynkrone metode uden at
-            // blokere brugergrænsefladen.
-            _ = StartAlarmSoundAsync();
+            StopAlarmSound();
+
+            _alarmLoopCts = new CancellationTokenSource();
+
+            _ = StartAlarmLoopAsync(
+                priority,
+                _alarmLoopCts.Token);
         }
 
-        private async Task StartAlarmSoundAsync()
+        private async Task StartAlarmLoopAsync(
+        AlarmPriority priority,
+        CancellationToken token)
         {
             try
             {
-                if (_alarmPlayer == null)
+                while (!token.IsCancellationRequested)
                 {
-                    Stream stream =
-                        await FileSystem
-                            .OpenAppPackageFileAsync(
-                                "BEEP_AND_KICK_k10.wav");
+                    await PlayAlarmBurst(priority);
 
-                    _alarmPlayer =
-                        AudioManager.Current
-                            .CreatePlayer(stream);
+                    int pauseMs = priority switch
+                    {
+                        AlarmPriority.Low => 20000,     // 20 sek
+                        AlarmPriority.Medium => 10000,  // 10 sek
+                        _ => 0
+                    };
 
-                    _alarmPlayer.Loop = true;
-                }
-
-                if (!_alarmPlayer.IsPlaying)
-                {
-                    _alarmPlayer.Play();
+                    await Task.Delay(
+                        pauseMs,
+                        token);
                 }
             }
-            catch (Exception ex)
+            catch (TaskCanceledException)
             {
-                Console.WriteLine(
-                    $"Kunne ikke afspille " +
-                    $"alarmlyden: {ex.Message}");
+                // forventet ved stop
             }
+        }
+        private async Task PlayAlarmBurst(
+        AlarmPriority priority)
+        {
+            string fileName = priority switch
+            {
+                AlarmPriority.Low =>
+                    "LowPriorityAlarm.wav",
+
+                AlarmPriority.Medium =>
+                    "MediumPriorityAlarm.wav",
+
+                _ => string.Empty
+            };
+
+            if (string.IsNullOrEmpty(fileName))
+            {
+                return;
+            }
+
+            Stream stream =
+                await FileSystem
+                    .OpenAppPackageFileAsync(
+                        fileName);
+
+            _alarmPlayer?.Dispose();
+
+            _alarmPlayer =
+                AudioManager.Current
+                    .CreatePlayer(stream);
+
+            _alarmPlayer.Play();
         }
 
         private void StopAlarmSound()
         {
-            if (_alarmPlayer != null &&
-                _alarmPlayer.IsPlaying)
+            _alarmLoopCts?.Cancel();
+            _alarmLoopCts?.Dispose();
+            _alarmLoopCts = null;
+
+            if (_alarmPlayer != null)
             {
                 _alarmPlayer.Stop();
+                _alarmPlayer.Dispose();
+                _alarmPlayer = null;
             }
         }
 
