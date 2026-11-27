@@ -18,10 +18,7 @@ namespace BusinessLogic
 
         public int RoomNumber { get; }
 
-        public MonitoringSession() : this(roomNumber: 2, port: 2000)
-        {
-        }
-
+        
         public MonitoringSession(int roomNumber, int port)
         {
             RoomNumber = roomNumber;
