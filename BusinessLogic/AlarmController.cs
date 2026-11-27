@@ -5,21 +5,8 @@ namespace BusinessLogic
 {
     public class AlarmController
     {
-        public enum AlarmPriority
-        {
-            None,
-            Low,
-            Medium
-        }
-
-        private enum AlarmState
-        {
-            WaitingForReference,
-            Monitoring,
-            AlarmActive,
-            Snoozed
-        }
-
+        public enum AlarmPriority { None, Low, Medium }
+        private enum AlarmState { WaitingForReference, Monitoring, AlarmActive, Snoozed }
         private const double RmssdThresholdFactor = 0.60;
         private const double RmssdRecoveryFactor = 1.15;
         private const double HeartRateAlarmFactor = 1.20;
@@ -119,7 +106,6 @@ namespace BusinessLogic
             {
                 _visualAlarm.Stop();
                 ClearTimersAndPriority();
-
                 _state = HasRecovered() ? AlarmState.Monitoring : AlarmState.Snoozed;
             }
         }
@@ -188,8 +174,7 @@ namespace BusinessLogic
 
         private bool HasExceededForRequiredTime(long? deviationStartSample, long currentSample)
         {
-            if (deviationStartSample.HasValue &&
-                (currentSample - deviationStartSample.Value) >= _requiredDeviationSamples)
+            if (deviationStartSample.HasValue && (currentSample - deviationStartSample.Value) >= _requiredDeviationSamples)
             {
                 return true;
             }
@@ -216,10 +201,7 @@ namespace BusinessLogic
 
         private bool HasRecovered()
         {
-            if (CurrentPRV > 0 &&
-                CurrentPRV >= RmssdRecoveryThreshold &&
-                CurrentHeartRate > 0 &&
-                CurrentHeartRate <= HeartRateRecoveryThreshold)
+            if (CurrentPRV > 0 && CurrentPRV >= RmssdRecoveryThreshold && CurrentHeartRate > 0 && CurrentHeartRate <= HeartRateRecoveryThreshold)
             {
                 return true;
             }

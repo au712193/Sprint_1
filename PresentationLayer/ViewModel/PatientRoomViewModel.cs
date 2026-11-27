@@ -13,10 +13,8 @@ namespace PresentationLayer.ViewModel
         private string _patientName = "Ledig stue";
         private bool _isConnected;
         private string _connectionDetails = string.Empty;
-
         private double _currentPrv;
         private double _currentHeartRate;
-
         private bool _hasAlarm;
         private bool _isAcknowledged;
         private bool _isSnoozed;
@@ -30,16 +28,17 @@ namespace PresentationLayer.ViewModel
         private int _bannerToken;
         public int RoomNumber { get; }
         public bool HasReferenceValues => HasPatient && _referencePrv > 0 && _referenceHeartRate > 0;
-
         public event Action? AlarmStopped;
+        public bool HasPatient => !string.IsNullOrWhiteSpace(PatientName) && PatientName != "Ledig stue";
+        public string CurrentPrvText => HasPatient && CurrentPrv > 0 ? $"PRV: {CurrentPrv:F1} ms" : string.Empty;
+        public string CurrentHeartRateText => HasPatient && CurrentHeartRate > 0 ? $"Puls: {CurrentHeartRate:F0} BPM" : string.Empty;
+        public string ConnectionSymbol => IsConnected ? "●" : "✖";
+        public Color ConnectionColor => IsConnected ? Color.FromArgb("#2C923D") : Color.FromArgb("#3F444C");
+        public bool ShowActionButton => HasAlarm;
+        public string ActionButtonText => IsAcknowledged ? "Stop alarm" : "Kvittér";
+        public ICommand AlarmActionCommand { get; }
 
-        public PatientRoomViewModel(int roomNumber)
-        {
-            RoomNumber = roomNumber;
-
-            AlarmActionCommand =
-                new Command(HandleAlarmAction);
-        }
+        public event PropertyChangedEventHandler? PropertyChanged;
         public string ReferencePrvText
         {
             get
@@ -52,6 +51,7 @@ namespace PresentationLayer.ViewModel
                 return $"Ref. PRV: {_referencePrv:F1} ms";
             }
         }
+
         public string ReferenceHeartRateText
         {
             get
@@ -94,32 +94,6 @@ namespace PresentationLayer.ViewModel
                 OnPropertyChanged();
             }
         }
-        public void SetReferenceValues(double rmssdMs, double heartRateBpm)
-        {
-            _referencePrv = rmssdMs;
-            _referenceHeartRate = heartRateBpm;
-
-            OnPropertyChanged(nameof(ReferencePrvText));
-            OnPropertyChanged(nameof(ReferenceHeartRateText));
-            OnPropertyChanged(nameof(HasReferenceValues));
-
-            _ = ShowCompletedMessageAsync();
-        }
-        private async Task ShowCompletedMessageAsync()
-        {
-            int currentToken = ++_bannerToken;
-
-            ReferenceCompletedMessage =
-                $"Referencemåling færdig — Ref. PRV: {_referencePrv:F1} ms · Ref. Puls: {_referenceHeartRate:F0} BPM";
-            ShowReferenceCompletedBanner = true;
-
-            await Task.Delay(3500);
-
-            if (currentToken == _bannerToken)
-            {
-                ShowReferenceCompletedBanner = false;
-            }
-        }
 
         public string PatientName
         {
@@ -141,14 +115,6 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        public bool HasPatient =>
-            !string.IsNullOrWhiteSpace(PatientName) &&
-            PatientName != "Ledig stue";
-
-        // -------------------------------------------------
-        // PRV
-        // -------------------------------------------------
-
         public double CurrentPrv
         {
             get => _currentPrv;
@@ -166,15 +132,6 @@ namespace PresentationLayer.ViewModel
                 OnPropertyChanged(nameof(CurrentPrvText));
             }
         }
-
-        public string CurrentPrvText =>
-            HasPatient && CurrentPrv > 0
-                ? $"PRV: {CurrentPrv:F1} ms"
-                : string.Empty;
-
-        // -------------------------------------------------
-        // PULS
-        // -------------------------------------------------
 
         public double CurrentHeartRate
         {
@@ -195,16 +152,7 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        public string CurrentHeartRateText =>
-            HasPatient && CurrentHeartRate > 0
-                ? $"Puls: {CurrentHeartRate:F0} BPM"
-                : string.Empty;
-
-        // -------------------------------------------------
-        // FORBINDELSE
-        // -------------------------------------------------
-
-        public bool IsConnected
+        public bool IsConnected 
         {
             get => _isConnected;
 
@@ -259,18 +207,6 @@ namespace PresentationLayer.ViewModel
                 return $"Inaktiv ({ConnectionDetails})";
             }
         }
-
-        public string ConnectionSymbol =>
-            IsConnected ? "●" : "✖";
-
-        public Color ConnectionColor =>
-            IsConnected
-                ? Color.FromArgb("#2C923D")
-                : Color.FromArgb("#3F444C");
-
-        // -------------------------------------------------
-        // ALARM
-        // -------------------------------------------------
 
         public AlarmPriority AlarmPriority
         {
@@ -328,46 +264,6 @@ namespace PresentationLayer.ViewModel
                 NotifyAlarmProperties();
             }
         }
-
-        private void UpdateBlinkingState()
-        {
-            // Blink så længe alarmen er aktiv og endnu ikke kvitteret
-            // (Fjern "&& !IsAcknowledged", hvis den skal blinke helt indtil "Stop alarm")
-            bool shouldBlink = HasAlarm && !IsAcknowledged;
-
-            if (shouldBlink && _blinkCts == null)
-            {
-                _blinkCts = new CancellationTokenSource();
-                _ = RunBlinkLoopAsync(_blinkCts.Token);
-            }
-            else if (!shouldBlink && _blinkCts != null)
-            {
-                _blinkCts.Cancel();
-                _blinkCts.Dispose();
-                _blinkCts = null;
-                _isBlinkOn = true;
-            }
-        }
-
-        private async Task RunBlinkLoopAsync(CancellationToken token)
-        {
-            try
-            {
-                while (!token.IsCancellationRequested)
-                {
-                    _isBlinkOn = !_isBlinkOn;
-                    OnPropertyChanged(nameof(AlarmBackgroundColor));
-                    OnPropertyChanged(nameof(RowBackgroundColor));
-
-                    await Task.Delay(500, token);
-                }
-            }
-            catch (TaskCanceledException)
-            {
-                // Forventet når alarmen kvitteres eller stoppes
-            }
-        }
-
         public bool IsSnoozed
         {
             get => _isSnoozed;
@@ -493,13 +389,6 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        public bool ShowActionButton => HasAlarm;
-
-        public string ActionButtonText =>
-            IsAcknowledged
-                ? "Stop alarm"
-                : "Kvittér";
-
         public Color ActionButtonColor
         {
             get
@@ -570,7 +459,40 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        public ICommand AlarmActionCommand { get; }
+        public PatientRoomViewModel(int roomNumber)
+        {
+            RoomNumber = roomNumber;
+
+            AlarmActionCommand =
+                new Command(HandleAlarmAction);
+        }
+
+        public void SetReferenceValues(double rmssdMs, double heartRateBpm)
+        {
+            _referencePrv = rmssdMs;
+            _referenceHeartRate = heartRateBpm;
+
+            OnPropertyChanged(nameof(ReferencePrvText));
+            OnPropertyChanged(nameof(ReferenceHeartRateText));
+            OnPropertyChanged(nameof(HasReferenceValues));
+
+            _ = ShowCompletedMessageAsync();
+        }
+
+        private async Task ShowCompletedMessageAsync()
+        {
+            int currentToken = ++_bannerToken;
+
+            ReferenceCompletedMessage = $"Referencemåling færdig — Ref. PRV: {_referencePrv:F1} ms · Ref. Puls: {_referenceHeartRate:F0} BPM";
+            ShowReferenceCompletedBanner = true;
+
+            await Task.Delay(3500);
+
+            if (currentToken == _bannerToken)
+            {
+                ShowReferenceCompletedBanner = false;
+            }
+        }
 
         private void HandleAlarmAction()
         {
@@ -579,19 +501,15 @@ namespace PresentationLayer.ViewModel
                 return;
             }
 
-            if (!IsAcknowledged)
+            if (!IsAcknowledged) //Første tryk stopper kun alarmlyden. Alarmen er stadig aktiv.
             {
-                // Første tryk stopper kun alarmlyden.
-                // Alarmen er stadig aktiv.
                 IsAcknowledged = true;
             }
-            else
+            else // Andet tryk sender reset til BusinessLogic.
             {
-                // Andet tryk sender reset til BusinessLogic.
                 HasAlarm = false;
                 IsAcknowledged = false;
                 IsSnoozed = true;
-
                 AlarmStopped?.Invoke();
             }
         }
@@ -602,33 +520,56 @@ namespace PresentationLayer.ViewModel
             OnPropertyChanged(nameof(AlarmPriority));
             OnPropertyChanged(nameof(IsAcknowledged));
             OnPropertyChanged(nameof(IsSnoozed));
-
             OnPropertyChanged(nameof(AlarmText));
             OnPropertyChanged(nameof(AlarmBackgroundColor));
             OnPropertyChanged(nameof(AlarmTextColor));
-
             OnPropertyChanged(nameof(AcknowledgementText));
             OnPropertyChanged(nameof(AcknowledgementColor));
-
             OnPropertyChanged(nameof(ShowActionButton));
             OnPropertyChanged(nameof(ActionButtonText));
             OnPropertyChanged(nameof(ActionButtonColor));
-
             OnPropertyChanged(nameof(RowBackgroundColor));
-
             UpdateBlinkingState();
         }
 
-        public event PropertyChangedEventHandler?
-            PropertyChanged;
 
-        protected void OnPropertyChanged(
-            [CallerMemberName]
-            string? propertyName = null)
+        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
         {
-            PropertyChanged?.Invoke(
-                this,
-                new PropertyChangedEventArgs(propertyName));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
+
+        private void UpdateBlinkingState() // Blink så længe alarmen er aktiv og endnu ikke kvitteret (Fjern "&& !IsAcknowledged", hvis den skal blinke helt indtil "Stop alarm")
+        {
+            bool shouldBlink = HasAlarm && !IsAcknowledged;
+
+            if (shouldBlink && _blinkCts == null)
+            {
+                _blinkCts = new CancellationTokenSource();
+                _ = RunBlinkLoopAsync(_blinkCts.Token);
+            }
+            else if (!shouldBlink && _blinkCts != null)
+            {
+                _blinkCts.Cancel();
+                _blinkCts.Dispose();
+                _blinkCts = null;
+                _isBlinkOn = true;
+            }
+        }
+
+        private async Task RunBlinkLoopAsync(CancellationToken token)
+        {
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    _isBlinkOn = !_isBlinkOn;
+                    OnPropertyChanged(nameof(AlarmBackgroundColor));
+                    OnPropertyChanged(nameof(RowBackgroundColor));
+
+                    await Task.Delay(500, token);
+                }
+            }
+            catch (TaskCanceledException) { }
         }
     }
 }

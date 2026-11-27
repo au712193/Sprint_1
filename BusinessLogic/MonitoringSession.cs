@@ -13,11 +13,11 @@ namespace BusinessLogic
         private readonly SocketServer _socketServer;
         private string _status = "Normal"; //Status sættes til "normal"
         public event Action<bool>? ConnectionChanged; //Event ConnectionChanged til socketserveren.
+        public event Action<IAlarm>? AlarmTriggered;
+        public event Action<int, ReferenceResult>? ReferenceCompleted;
         private readonly object _observerLock = new(); //obeject af Observer, for at kunne lave en Lock.
         private readonly AlarmController _alarmController;
-
         public int RoomNumber { get; }
-
         
         public MonitoringSession(int roomNumber, int port)
         {
@@ -42,10 +42,6 @@ namespace BusinessLogic
 
             WireEvents();
         }
-
-        public event Action<IAlarm>? AlarmTriggered;
-        public event Action<int, ReferenceResult>? ReferenceCompleted;
-
 
         private void WireEvents() //Events håndtering
         {
