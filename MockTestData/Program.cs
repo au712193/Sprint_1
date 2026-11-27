@@ -36,7 +36,7 @@ namespace MockEsp32Test
             using var client = new TcpClient(host, port);
             using var writer = new StreamWriter(client.GetStream(), Encoding.UTF8) { AutoFlush = false };
 
-            Console.WriteLine("Forbundet til MAUI (Stue 3 er nu Aktiv)...");
+            Console.WriteLine("Forbundet til MAUI");
             var sw = Stopwatch.StartNew();
             string lastPhase = "";
 

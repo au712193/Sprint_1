@@ -12,10 +12,10 @@ namespace BusinessLogic
         private const double HeartRateAlarmFactor = 1.20;
         private const double HeartRateRecoveryFactor = 1.15;
         private const double SampleRateHz = 200.0;
-        private const double AlarmDelaySeconds = 30.0;
+        private const double AlarmDelaySeconds = 1.0;
 
         private const int LowAlarmVolume = 90;
-        private const int LowAlarmIntervalMs = 20000;
+        private const int LowAlarmIntervalMs = 2000;
         private const int MediumAlarmVolume = 90;
         private const int MediumAlarmIntervalMs = 10000;
 
@@ -236,7 +236,11 @@ namespace BusinessLogic
 
             auditiveAlarm.Send(CurrentPriority, message);
             _visualAlarm.Send(CurrentPriority, message);
-
+            Debug.WriteLine(
+    $"[ALARM UDLØST] Priority={CurrentPriority} | " +
+    $"PRV={CurrentPRV:F1}/{RmssdThreshold:F1} (exceeded={IsPrvThresholdExceeded}) | " +
+    $"Puls={CurrentHeartRate:F1}/{HeartRateThreshold:F1} (exceeded={IsHeartRateThresholdExceeded})");
+            
             AlarmTriggered?.Invoke(auditiveAlarm);
             AlarmTriggered?.Invoke(_visualAlarm);
         }
