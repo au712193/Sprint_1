@@ -9,12 +9,16 @@ namespace BusinessLogic.Test
         [Test]
         public void AddPeak_IgnoresIntervalsBelow400ms()
         {
-            var prv = new PRVAnalysis(200);
+            var prv = new PRVAnalysis();
 
             prv.AddPeak(1000);
-            double rmssd = prv.AddPeak(1060); // 300 ms
 
-            Assert.That(rmssd, Is.EqualTo(0));
+            // 60 samples * 5ms = 300 ms
+            prv.AddPeak(1060);
+
+            Assert.That(prv.CurrentPRV, Is.EqualTo(0));
+            Assert.That(prv.CurrentHeartRate, Is.EqualTo(0));
+            Assert.That(prv.LatestPeakToPeakMs, Is.EqualTo(0));
         }
     }
 }
