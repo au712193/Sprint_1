@@ -360,6 +360,8 @@ namespace PresentationLayer.ViewModel
             {
                 Debug.WriteLine($"[UI LAG Stue {data.RoomNumber}] Ventetid={waitMs:F1} ms | UI-tid={workMs:F1} ms | Kø={remaining}");
             }
+            Debug.WriteLine($"[VM SETVALUES R{data.RoomNumber}] {DateTime.Now:HH:mm:ss.fff} | " +
+            $"PRV={data.PrvMs:F1} | Puls={data.HeartRateBpm:F1} | wait={waitMs:F1}ms | work={workMs:F1}ms | kø={remaining}");
         }
 
         private PatientRoomViewModel? GetRoom(int roomNumber) =>
