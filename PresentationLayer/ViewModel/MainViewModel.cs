@@ -129,7 +129,64 @@ namespace PresentationLayer.ViewModel
                     OnPropertyChanged(
                         nameof(InactiveDeviceCount));
                 });
+                _session.AlarmTriggered += alarm =>
+                {
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        HandleAlarm(alarm);
+                    });
+                };
             };
+        }
+        private void HandleAlarm(IAlarm alarm)
+        {
+            PatientRoomViewModel? room =
+                Rooms.FirstOrDefault(r => r.RoomNumber == ConnectedRoomNumber);
+
+            if (room is null) return;
+
+            if (alarm is VisualAlarm && alarm.IsActive)
+            {
+                room.AlarmPriority = alarm.Priority;
+                room.HasAlarm = true;
+                room.IsAcknowledged = false;
+                room.IsSnoozed = false;
+            }
+            else if (alarm is AuditiveAlarm auditive && auditive.IsActive)
+            {
+                string soundFile = ResolveSoundFile(auditive.Sound);
+                _ = StartAlarmSoundAsync(soundFile, auditive.Volume);
+            }
+        }
+
+        private static string ResolveSoundFile(string soundKey) => soundKey switch
+        {
+            "StressAlarm" => "BEEP_AND_KICK_k10.wav",
+            _ => "BEEP_AND_KICK_k10.wav"
+        };
+
+        private async Task StartAlarmSoundAsync(string soundFileName, int volume)
+        {
+            try
+            {
+                if (_alarmPlayer == null)
+                {
+                    Stream stream = await FileSystem.OpenAppPackageFileAsync(soundFileName);
+                    _alarmPlayer = AudioManager.Current.CreatePlayer(stream);
+                    _alarmPlayer.Loop = true;
+                }
+
+                _alarmPlayer.Volume = Math.Clamp(volume / 100.0, 0.0, 1.0);
+
+                if (!_alarmPlayer.IsPlaying)
+                {
+                    _alarmPlayer.Play();
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Kunne ikke afspille alarmlyden: {ex.Message}");
+            }
         }
 
         public string DepartmentName
