@@ -96,97 +96,116 @@ namespace PresentationLayer.ViewModel
                 room.PropertyChanged += OnRoomPropertyChanged;
             }
         }
-
-        public void SetSession(MonitoringSession session)
+        public void SetSession(
+        MonitoringSession session)
         {
             _session = session;
 
-            _session.ConnectionChanged += isConnected =>
-            {
-                MainThread.BeginInvokeOnMainThread(() =>
+            _session.ConnectionChanged +=
+                isConnected =>
                 {
-                    PatientRoomViewModel? room =
-                        Rooms.FirstOrDefault(
-                            room =>
-                                room.RoomNumber ==
-                                ConnectedRoomNumber);
-
-                    if (room is null)
+                    MainThread.BeginInvokeOnMainThread(
+                () =>
                     {
-                        return;
-                    }
+                        PatientRoomViewModel? room =
+                    Rooms.FirstOrDefault(
+                        room =>
+                        room.RoomNumber ==
+                        ConnectedRoomNumber);
 
-                    room.IsConnected = isConnected;
+                        if (room is null)
+                        {
+                            return;
+                        }
 
-                    room.ConnectionDetails =
-                        isConnected
-                            ? string.Empty
-                            : $"afbrudt {DateTime.Now:HH:mm}";
+                        room.IsConnected = isConnected;
 
-                    OnPropertyChanged(
-                        nameof(ActiveDeviceCount));
+                        room.ConnectionDetails =
+                    isConnected
+                    ? string.Empty
+                    : $"afbrudt {DateTime.Now:HH:mm}";
 
-                    OnPropertyChanged(
-                        nameof(InactiveDeviceCount));
-                });
-                _session.AlarmTriggered += alarm =>
-                {
-                    MainThread.BeginInvokeOnMainThread(() =>
-                    {
-                        HandleAlarm(alarm);
+                        OnPropertyChanged(
+                    nameof(ActiveDeviceCount));
+
+                        OnPropertyChanged(
+                    nameof(InactiveDeviceCount));
                     });
                 };
+
+            _session.AlarmTriggered +=
+            alarm =>
+            {
+                MainThread.BeginInvokeOnMainThread(
+            () =>
+                {
+                    HandleAlarm(alarm);
+                });
             };
+
         }
-        private void HandleAlarm(IAlarm alarm)
+        private void HandleAlarm(
+        IAlarm alarm)
         {
             PatientRoomViewModel? room =
-                Rooms.FirstOrDefault(r => r.RoomNumber == ConnectedRoomNumber);
+                Rooms.FirstOrDefault(
+                    r =>
+                    r.RoomNumber ==
+                    ConnectedRoomNumber);
 
-            if (room is null) return;
-
-            if (alarm is VisualAlarm && alarm.IsActive)
+            if (room is null)
             {
-                room.AlarmPriority = alarm.Priority;
-                room.HasAlarm = true;
-                room.IsAcknowledged = false;
-                room.IsSnoozed = false;
+                return;
             }
-            else if (alarm is AuditiveAlarm auditive && auditive.IsActive)
+
+            if (alarm is VisualAlarm visual)
             {
-                string soundFile = ResolveSoundFile(auditive.Sound);
-                _ = StartAlarmSoundAsync(soundFile, auditive.Volume);
+                if (visual.IsActive)
+                {
+                    room.AlarmPriority =
+                        visual.Priority;
+
+                    room.HasAlarm = true;
+
+                    room.IsAcknowledged = false;
+
+                    room.IsSnoozed = false;
+                }
+                else
+                {
+                    room.HasAlarm = false;
+                    room.AlarmPriority =
+                        AlarmPriority.None;
+                }
+            }
+            else if (
+                alarm is AuditiveAlarm auditive &&
+                auditive.IsActive)
+            {
+                string soundFile =
+                    ResolveSoundFile(
+                        auditive.Priority);
+
+                StartAlarmSound(
+                    soundFile,
+                    auditive.Volume,
+                    auditive.RepeatIntervalMs);
             }
         }
 
-        private static string ResolveSoundFile(string soundKey) => soundKey switch
+        private static string ResolveSoundFile(
+        AlarmPriority priority)
         {
-            "StressAlarm" => "BEEP_AND_KICK_k10.wav",
-            _ => "BEEP_AND_KICK_k10.wav"
-        };
-
-        private async Task StartAlarmSoundAsync(string soundFileName, int volume)
-        {
-            try
+            return priority switch
             {
-                if (_alarmPlayer == null)
-                {
-                    Stream stream = await FileSystem.OpenAppPackageFileAsync(soundFileName);
-                    _alarmPlayer = AudioManager.Current.CreatePlayer(stream);
-                    _alarmPlayer.Loop = true;
-                }
+                AlarmPriority.Low =>
+                    "LowPriorityAlarm.wav",
 
-                _alarmPlayer.Volume = Math.Clamp(volume / 100.0, 0.0, 1.0);
+                AlarmPriority.Medium =>
+                    "MediumPriorityAlarm.wav",
 
-                if (!_alarmPlayer.IsPlaying)
-                {
-                    _alarmPlayer.Play();
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Kunne ikke afspille alarmlyden: {ex.Message}");
-            }
+                _ => throw new NotSupportedException()
+            };
         }
 
         public string DepartmentName
@@ -280,74 +299,17 @@ namespace PresentationLayer.ViewModel
             PatientRoomViewModel? room =
                 Rooms.FirstOrDefault(
                     room =>
-                        room.RoomNumber ==
-                        ConnectedRoomNumber);
+                    room.RoomNumber ==
+                    ConnectedRoomNumber);
 
             if (room is null)
             {
                 return;
             }
 
-            // Gemmer den tidligere prioritet, før den
-            // nye prioritet indsættes. Det bruges til
-            // at opdage eskalering fra Low til Medium.
-            AlarmPriority previousPriority =
-                room.AlarmPriority;
-
-            // Opdaterer måleværdierne.
             room.CurrentPrv = data.PrvMs;
             room.CurrentHeartRate =
                 data.HeartRateBpm;
-
-            // Opdaterer alarmprioriteten.
-            room.AlarmPriority = data.Priority;
-
-            bool alarmTriggered =
-                data.Priority != AlarmPriority.None;
-
-            bool alarmActivated =
-                previousPriority ==
-                    AlarmPriority.None &&
-                data.Priority !=
-                    AlarmPriority.None;
-
-            bool alarmEscalated =
-                previousPriority ==
-                    AlarmPriority.Low &&
-                data.Priority ==
-                    AlarmPriority.Medium;
-
-            if (alarmActivated || alarmEscalated)
-            {
-                // En ny eller eskaleret alarm skal
-                // kvitteres af personalet.
-                room.HasAlarm = true;
-                room.IsAcknowledged = false;
-                room.IsSnoozed = false;
-
-                if (alarmEscalated)
-                {
-                    StopAlarmSound();
-                }
-
-                StartAlarmSound(data.Priority);
-            }
-            else if (alarmTriggered)
-            {
-                // Alarmen er fortsat aktiv med samme
-                // alarmprioritet.
-                room.HasAlarm = true;
-                room.IsSnoozed = false;
-            }
-            else
-            {
-                // Der er ingen aktiv Low- eller
-                // Medium-alarm.
-                room.HasAlarm = false;
-                room.IsSnoozed = data.IsSnoozed;
-
-                StopAlarmSound();
-            }
 
             OnPropertyChanged(
                 nameof(ActiveDeviceCount));
@@ -390,76 +352,73 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        private void StartAlarmSound(AlarmPriority priority)
+        private void StartAlarmSound(
+        string fileName,
+        int volume,
+        int repeatIntervalMs)
         {
             StopAlarmSound();
 
-            _alarmLoopCts = new CancellationTokenSource();
+            _alarmLoopCts =
+                new CancellationTokenSource();
 
             _ = StartAlarmLoopAsync(
-                priority,
+                fileName,
+                volume,
+                repeatIntervalMs,
                 _alarmLoopCts.Token);
         }
 
         private async Task StartAlarmLoopAsync(
-        AlarmPriority priority,
+        string fileName,
+        int volume,
+        int repeatIntervalMs,
         CancellationToken token)
         {
             try
             {
                 while (!token.IsCancellationRequested)
                 {
-                    await PlayAlarmBurst(priority);
-
-                    int pauseMs = priority switch
-                    {
-                        AlarmPriority.Low => 20000,     // 20 sek
-                        AlarmPriority.Medium => 10000,  // 10 sek
-                        _ => 0
-                    };
+                    await PlayAlarmBurst(
+                        fileName,
+                        volume);
 
                     await Task.Delay(
-                        pauseMs,
+                        repeatIntervalMs,
                         token);
                 }
             }
             catch (TaskCanceledException)
             {
-                // forventet ved stop
+                // forventet
             }
         }
+
         private async Task PlayAlarmBurst(
-        AlarmPriority priority)
+        string fileName,
+        int volume)
         {
-            string fileName = priority switch
-            {
-                AlarmPriority.Low =>
-                    "LowPriorityAlarm.wav",
-
-                AlarmPriority.Medium =>
-                    "MediumPriorityAlarm.wav",
-
-                _ => string.Empty
-            };
-
-            if (string.IsNullOrEmpty(fileName))
-            {
-                return;
-            }
-
             Stream stream =
                 await FileSystem
                     .OpenAppPackageFileAsync(
                         fileName);
 
+            _alarmPlayer?.Stop();
             _alarmPlayer?.Dispose();
 
             _alarmPlayer =
                 AudioManager.Current
                     .CreatePlayer(stream);
 
+            _alarmPlayer.Volume =
+                Math.Clamp(
+                    volume / 100.0,
+                    0.0,
+                    1.0);
+
             _alarmPlayer.Play();
         }
+
 
         private void StopAlarmSound()
         {
