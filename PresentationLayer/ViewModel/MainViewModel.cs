@@ -12,18 +12,66 @@ namespace PresentationLayer.ViewModel
     {
         private CancellationTokenSource? _alarmLoopCts;
         private const int ConnectedRoomNumber = 2;
-
         private MonitoringSession? _session;
         private IAudioPlayer? _alarmPlayer;
+        private string _departmentName = "Afsnit: Psykiatrisk Katrinebjerg";
+        private string _loggedInUser = "Gruppe Eta";
+        private string _currentTime = DateTime.Now.ToString("HH:mm");
+        public string LoginText => $"Logget ind: {LoggedInUser} · {CurrentTime}";
+        public ObservableCollection<PatientRoomViewModel> Rooms { get; }
+        public int ActiveDeviceCount => Rooms.Count(room => room.HasPatient && room.IsConnected);
+        public int InactiveDeviceCount => Rooms.Count(room => !room.IsConnected);
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public string DepartmentName
+        {
+            get => _departmentName;
 
-        private string _departmentName =
-            "Afsnit: Psykiatrisk Katrinebjerg";
+            set
+            {
+                if (_departmentName == value)
+                {
+                    return;
+                }
 
-        private string _loggedInUser =
-            "Gruppe Eta";
+                _departmentName = value;
 
-        private string _currentTime =
-            DateTime.Now.ToString("HH:mm");
+                OnPropertyChanged();
+            }
+        }
+        public string LoggedInUser
+        {
+            get => _loggedInUser;
+
+            set
+            {
+                if (_loggedInUser == value)
+                {
+                    return;
+                }
+
+                _loggedInUser = value;
+
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(LoginText));
+            }
+        }
+        public string CurrentTime
+        {
+            get => _currentTime;
+
+            set
+            {
+                if (_currentTime == value)
+                {
+                    return;
+                }
+
+                _currentTime = value;
+
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(LoginText));
+            }
+        }
 
         public MainViewModel()
         {
@@ -41,20 +89,13 @@ namespace PresentationLayer.ViewModel
 
             connectedPatient.AlarmStopped += () =>
             {
-                // Stopper alarmlyden i PresentationLayer.
-                StopAlarmSound();
-
-                // Nulstiller alarmen i BusinessLogic.
-                // AlarmController vælger herefter Monitoring
-                // eller Snoozed afhængigt af PRV og puls.
-                _session?.ResetAlarm();
+                StopAlarmSound(); // Stopper alarmlyden i PresentationLayer.
+                _session?.ResetAlarm();  // Nulstiller alarmen i BusinessLogic. AlarmController vælger herefter Monitoring eller Snoozed afhængigt af PRV og puls.
             };
 
-            Rooms =
-                new ObservableCollection<PatientRoomViewModel>
+            Rooms = new ObservableCollection<PatientRoomViewModel>
                 {
                     connectedPatient,
-
                     new PatientRoomViewModel(1)
                     {
                         PatientName = "Ledig stue",
@@ -96,63 +137,53 @@ namespace PresentationLayer.ViewModel
                 room.PropertyChanged += OnRoomPropertyChanged;
             }
         }
-        public void SetSession(
-        MonitoringSession session)
+        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
+        public void SetSession(MonitoringSession session)
         {
             _session = session;
-
             _session.ConnectionChanged +=
-                isConnected =>
+            isConnected =>
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    MainThread.BeginInvokeOnMainThread(
-                () =>
+                    PatientRoomViewModel? room =
+                    Rooms.FirstOrDefault(room => room.RoomNumber == ConnectedRoomNumber);
+
+                    if (room is null)
                     {
-                        PatientRoomViewModel? room =
-                    Rooms.FirstOrDefault(
-                        room =>
-                        room.RoomNumber ==
-                        ConnectedRoomNumber);
+                        return;
+                    }
 
-                        if (room is null)
-                        {
-                            return;
-                        }
+                    room.IsConnected = isConnected;
 
-                        room.IsConnected = isConnected;
-
-                        room.ConnectionDetails =
+                    room.ConnectionDetails =
                     isConnected
                     ? string.Empty
                     : $"afbrudt {DateTime.Now:HH:mm}";
 
-                        OnPropertyChanged(
+                    OnPropertyChanged(
                     nameof(ActiveDeviceCount));
 
-                        OnPropertyChanged(
+                    OnPropertyChanged(
                     nameof(InactiveDeviceCount));
-                    });
-                };
+                });
+            };
 
-            _session.AlarmTriggered +=
-            alarm =>
+            _session.AlarmTriggered += alarm =>
             {
-                MainThread.BeginInvokeOnMainThread(
-            () =>
+                MainThread.BeginInvokeOnMainThread(() =>
                 {
                     HandleAlarm(alarm);
                 });
             };
-
         }
-        private void HandleAlarm(
-        IAlarm alarm)
-        {
-            PatientRoomViewModel? room =
-                Rooms.FirstOrDefault(
-                    r =>
-                    r.RoomNumber ==
-                    ConnectedRoomNumber);
 
+        private void HandleAlarm(IAlarm alarm)
+        {
+            PatientRoomViewModel? room = Rooms.FirstOrDefault(r => r.RoomNumber == ConnectedRoomNumber);
             if (room is null)
             {
                 return;
@@ -162,126 +193,36 @@ namespace PresentationLayer.ViewModel
             {
                 if (visual.IsActive)
                 {
-                    room.AlarmPriority =
-                        visual.Priority;
-
+                    room.AlarmPriority = visual.Priority;
                     room.HasAlarm = true;
-
                     room.IsAcknowledged = false;
-
                     room.IsSnoozed = false;
                 }
                 else
                 {
                     room.HasAlarm = false;
-                    room.AlarmPriority =
-                        AlarmPriority.None;
+                    room.AlarmPriority = AlarmPriority.None;
                 }
             }
             else if (
-                alarm is AuditiveAlarm auditive &&
-                auditive.IsActive)
+                alarm is AuditiveAlarm auditive && auditive.IsActive)
             {
-                string soundFile =
-                    ResolveSoundFile(
-                        auditive.Priority);
+                string soundFile = ResolveSoundFile(auditive.Priority);
 
-                StartAlarmSound(
-                    soundFile,
-                    auditive.Volume,
-                    auditive.RepeatIntervalMs);
+                StartAlarmSound(soundFile, auditive.Volume, auditive.RepeatIntervalMs);
             }
         }
 
-        private static string ResolveSoundFile(
-        AlarmPriority priority)
+        private static string ResolveSoundFile(AlarmPriority priority)
         {
             return priority switch
             {
-                AlarmPriority.Low =>
-                    "LowPriorityAlarm.wav",
-
-                AlarmPriority.Medium =>
-                    "MediumPriorityAlarm.wav",
-
+                AlarmPriority.Low => "LowPriorityAlarm.wav",
+                AlarmPriority.Medium => "MediumPriorityAlarm.wav",
                 _ => throw new NotSupportedException()
             };
         }
-
-        public string DepartmentName
-        {
-            get => _departmentName;
-
-            set
-            {
-                if (_departmentName == value)
-                {
-                    return;
-                }
-
-                _departmentName = value;
-
-                OnPropertyChanged();
-            }
-        }
-
-        public string LoggedInUser
-        {
-            get => _loggedInUser;
-
-            set
-            {
-                if (_loggedInUser == value)
-                {
-                    return;
-                }
-
-                _loggedInUser = value;
-
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(LoginText));
-            }
-        }
-
-        public string CurrentTime
-        {
-            get => _currentTime;
-
-            set
-            {
-                if (_currentTime == value)
-                {
-                    return;
-                }
-
-                _currentTime = value;
-
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(LoginText));
-            }
-        }
-
-        public string LoginText =>
-            $"Logget ind: {LoggedInUser} · {CurrentTime}";
-
-        public ObservableCollection<PatientRoomViewModel>
-            Rooms
-        { get; }
-
-        public int ActiveDeviceCount =>
-            Rooms.Count(
-                room =>
-                    room.HasPatient &&
-                    room.IsConnected);
-
-        public int InactiveDeviceCount =>
-            Rooms.Count(
-                room => !room.IsConnected);
-
-        // Denne metode implementerer den nye IObserver.
-        // MonitoringData indeholder både PRV, puls,
-        // alarmprioritet og snooze-status.
-        public void Update(MonitoringData data)
+        public void Update(MonitoringData data) // Denne metode implementerer IObserver, MonitoringData indeholder både PRV, puls, alarmprioritet og snooze-status.
         {
             if (MainThread.IsMainThread)
             {
@@ -289,18 +230,13 @@ namespace PresentationLayer.ViewModel
             }
             else
             {
-                MainThread.BeginInvokeOnMainThread(
-                    () => SetValues(data));
+                MainThread.BeginInvokeOnMainThread(() => SetValues(data));
             }
         }
 
         private void SetValues(MonitoringData data)
         {
-            PatientRoomViewModel? room =
-                Rooms.FirstOrDefault(
-                    room =>
-                    room.RoomNumber ==
-                    ConnectedRoomNumber);
+            PatientRoomViewModel? room = Rooms.FirstOrDefault(room => room.RoomNumber == ConnectedRoomNumber);
 
             if (room is null)
             {
@@ -308,119 +244,60 @@ namespace PresentationLayer.ViewModel
             }
 
             room.CurrentPrv = data.PrvMs;
-            room.CurrentHeartRate =
-                data.HeartRateBpm;
+            room.CurrentHeartRate = data.HeartRateBpm;
 
-            OnPropertyChanged(
-                nameof(ActiveDeviceCount));
-
-            OnPropertyChanged(
-                nameof(InactiveDeviceCount));
+            OnPropertyChanged(nameof(ActiveDeviceCount));
+            OnPropertyChanged(nameof(InactiveDeviceCount));
         }
 
-        private void OnRoomPropertyChanged(
-            object? sender,
-            PropertyChangedEventArgs e)
+        private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName ==
-                nameof(PatientRoomViewModel.IsConnected))
+            if (e.PropertyName == nameof(PatientRoomViewModel.IsConnected))
             {
-                OnPropertyChanged(
-                    nameof(ActiveDeviceCount));
-
-                OnPropertyChanged(
-                    nameof(InactiveDeviceCount));
+                OnPropertyChanged(nameof(ActiveDeviceCount));
+                OnPropertyChanged(nameof(InactiveDeviceCount));
             }
-            else if (
-                sender is PatientRoomViewModel room &&
-                (e.PropertyName ==
-                    nameof(
-                        PatientRoomViewModel
-                            .IsAcknowledged) ||
-                 e.PropertyName ==
-                    nameof(
-                        PatientRoomViewModel
-                            .HasAlarm)))
+            else if (sender is PatientRoomViewModel room &&
+                (e.PropertyName == nameof(PatientRoomViewModel.IsAcknowledged) || e.PropertyName == nameof(PatientRoomViewModel.HasAlarm)))
             {
-                // Lyden stoppes, når personalet trykker
-                // "Kvittér" eller når alarmen stoppes.
-                if (room.IsAcknowledged ||
-                    !room.HasAlarm)
+                if (room.IsAcknowledged || !room.HasAlarm) // Lyden stoppes, når personalet trykker "Kvittér" eller når alarmen stoppes.
                 {
                     StopAlarmSound();
                 }
             }
         }
 
-        private void StartAlarmSound(
-        string fileName,
-        int volume,
-        int repeatIntervalMs)
+        private void StartAlarmSound(string fileName, int volume, int repeatIntervalMs)
         {
             StopAlarmSound();
-
-            _alarmLoopCts =
-                new CancellationTokenSource();
-
-            _ = StartAlarmLoopAsync(
-                fileName,
-                volume,
-                repeatIntervalMs,
-                _alarmLoopCts.Token);
+            _alarmLoopCts = new CancellationTokenSource();
+            _ = StartAlarmLoopAsync(fileName, volume, repeatIntervalMs, _alarmLoopCts.Token);
         }
 
-        private async Task StartAlarmLoopAsync(
-        string fileName,
-        int volume,
-        int repeatIntervalMs,
-        CancellationToken token)
+        private async Task StartAlarmLoopAsync(string fileName, int volume, int repeatIntervalMs, CancellationToken token)
         {
             try
             {
                 while (!token.IsCancellationRequested)
                 {
-                    await PlayAlarmBurst(
-                        fileName,
-                        volume);
-
-                    await Task.Delay(
-                        repeatIntervalMs,
-                        token);
+                    await PlayAlarmBurst(fileName, volume);
+                    await Task.Delay(repeatIntervalMs, token);
                 }
             }
-            catch (TaskCanceledException)
-            {
-                // forventet
-            }
+            catch (TaskCanceledException) { }
         }
 
-        private async Task PlayAlarmBurst(
-        string fileName,
-        int volume)
+        private async Task PlayAlarmBurst(string fileName, int volume)
         {
-            Stream stream =
-                await FileSystem
-                    .OpenAppPackageFileAsync(
-                        fileName);
-
+            Stream stream = await FileSystem.OpenAppPackageFileAsync(fileName);
             _alarmPlayer?.Stop();
             _alarmPlayer?.Dispose();
-
-            _alarmPlayer =
-                AudioManager.Current
-                    .CreatePlayer(stream);
-
-            _alarmPlayer.Volume =
-                Math.Clamp(
-                    volume / 100.0,
-                    0.0,
-                    1.0);
-
+            _alarmPlayer = AudioManager.Current.CreatePlayer(stream);
+            _alarmPlayer.Volume = Math.Clamp(volume / 100.0, 0.0, 1.0);
             _alarmPlayer.Play();
         }
 
-
-        private void StopAlarmSound()
+        private void StopAlarmSound() //Stopper alarmens lyde. 
         {
             _alarmLoopCts?.Cancel();
             _alarmLoopCts?.Dispose();
@@ -432,19 +309,6 @@ namespace PresentationLayer.ViewModel
                 _alarmPlayer.Dispose();
                 _alarmPlayer = null;
             }
-        }
-
-        public event PropertyChangedEventHandler?
-            PropertyChanged;
-
-        protected void OnPropertyChanged(
-            [CallerMemberName]
-            string? propertyName = null)
-        {
-            PropertyChanged?.Invoke(
-                this,
-                new PropertyChangedEventArgs(
-                    propertyName));
         }
     }
 }
