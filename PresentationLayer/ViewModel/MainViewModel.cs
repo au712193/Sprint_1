@@ -351,6 +351,7 @@ namespace PresentationLayer.ViewModel
 
             UpdateDeviceCounts();
 
+            Debug.WriteLine($"[UI SET] {DateTime.Now:HH:mm:ss.fff} | R{data.RoomNumber} | PRV={data.PrvMs:F1} | HR={data.HeartRateBpm:F1} | Prio={data.Priority}");
             double workMs = Stopwatch.GetElapsedTime(startWork).TotalMilliseconds;
             int remaining = Interlocked.Decrement(ref _pendingUiUpdates);
 

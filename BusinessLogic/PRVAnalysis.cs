@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 
 namespace BusinessLogic
@@ -38,6 +39,7 @@ namespace BusinessLogic
 
                 if (!IsValidPeakToPeak(ppMs))
                 {
+                    Debug.WriteLine($"[SKIPPED PP] sample={peakSample} | ppMs={ppMs:F1} | prv={CurrentPRV:F1} | hr={CurrentHeartRate:F1}");
                     return;
                 }
 
