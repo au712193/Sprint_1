@@ -27,8 +27,12 @@ namespace BusinessLogic
         private const double SampleRateHz = 200.0;
         private const double AlarmDelaySeconds = 30.0;
 
+        private const int LowAlarmVolume = 70;
+        private const int LowAlarmIntervalMs = 20000;
+        private const int MediumAlarmVolume = 90;
+        private const int MediumAlarmIntervalMs = 10000;
+
         private readonly object _lock = new();
-        private readonly AuditiveAlarm _auditiveAlarm;
         private readonly VisualAlarm _visualAlarm;
         private readonly long _requiredDeviationSamples;
 
@@ -55,7 +59,6 @@ namespace BusinessLogic
         public AlarmController()
         {
             _requiredDeviationSamples = (long)(SampleRateHz * AlarmDelaySeconds);
-            _auditiveAlarm = new AuditiveAlarm("Ingen aktiv alarm", 80, "StressAlarm");
             _visualAlarm = new VisualAlarm("Ingen aktiv alarm", 100);
         }
 
@@ -114,7 +117,6 @@ namespace BusinessLogic
         {
             lock (_lock)
             {
-                _auditiveAlarm.Stop();
                 _visualAlarm.Stop();
                 ClearTimersAndPriority();
 
@@ -165,12 +167,37 @@ namespace BusinessLogic
             );
         }
 
-        private static long? UpdateTimer(long? startSample, long currentSample, bool isExceeded) =>
-            isExceeded ? (startSample ?? currentSample) : null;
+        private static long? UpdateTimer(long? startSample, long currentSample, bool isExceeded)
+        {
+            if (isExceeded)
+            {
+                if (startSample.HasValue)
+                {
+                    return startSample.Value;
+                }
+                else
+                {
+                    return currentSample;
+                }
+            }
+            else
+            {
+                return null;
+            }
+        }
 
-        private bool HasExceededForRequiredTime(long? deviationStartSample, long currentSample) =>
-            deviationStartSample.HasValue &&
-            (currentSample - deviationStartSample.Value) >= _requiredDeviationSamples;
+        private bool HasExceededForRequiredTime(long? deviationStartSample, long currentSample)
+        {
+            if (deviationStartSample.HasValue &&
+                (currentSample - deviationStartSample.Value) >= _requiredDeviationSamples)
+            {
+                return true;
+            }
+            else
+            {
+                return false;
+            }
+        }
 
         private static AlarmPriority DeterminePriority(bool prvExceeded, bool heartRateExceeded)
         {
@@ -187,11 +214,20 @@ namespace BusinessLogic
             return AlarmPriority.None;
         }
 
-        private bool HasRecovered() =>
-            CurrentPRV > 0 &&
-            CurrentPRV >= RmssdRecoveryThreshold &&
-            CurrentHeartRate > 0 &&
-            CurrentHeartRate <= HeartRateRecoveryThreshold;
+        private bool HasRecovered()
+        {
+            if (CurrentPRV > 0 &&
+                CurrentPRV >= RmssdRecoveryThreshold &&
+                CurrentHeartRate > 0 &&
+                CurrentHeartRate <= HeartRateRecoveryThreshold)
+            {
+                return true;
+            }
+            else
+            {
+                return false;
+            }
+        }
 
         private void ClearTimersAndPriority()
         {
@@ -202,17 +238,24 @@ namespace BusinessLogic
 
         private void TriggerAlarm()
         {
-            string message = CurrentPriority switch
-            {
-                AlarmPriority.Medium => "Både RMSSD og puls overskrider grænserne",
-                _ when IsPrvThresholdExceeded => "RMSSD er under alarmgrænsen",
-                _ => "Pulsen er over alarmgrænsen"
-            };
+            string message;
+            AuditiveAlarm auditiveAlarm;
 
-            _auditiveAlarm.Send(CurrentPriority, message);
+            if (CurrentPriority == AlarmPriority.Medium)
+            {
+                message = "Både RMSSD og puls overskrider grænserne";
+                auditiveAlarm = new AuditiveAlarm(message, MediumAlarmVolume, MediumAlarmIntervalMs);
+            }
+            else
+            {
+                message = IsPrvThresholdExceeded ? "RMSSD er under alarmgrænsen" : "Pulsen er over alarmgrænsen";
+                auditiveAlarm = new AuditiveAlarm(message, LowAlarmVolume, LowAlarmIntervalMs);
+            }
+
+            auditiveAlarm.Send(CurrentPriority, message);
             _visualAlarm.Send(CurrentPriority, message);
 
-            AlarmTriggered?.Invoke(_auditiveAlarm);
+            AlarmTriggered?.Invoke(auditiveAlarm);
             AlarmTriggered?.Invoke(_visualAlarm);
         }
     }
