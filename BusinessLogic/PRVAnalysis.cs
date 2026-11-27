@@ -92,32 +92,23 @@ namespace BusinessLogic
 
             for (int i = 1; i < intervals.Count; i++)
             {
-                double difference =
-                    intervals[i] - intervals[i - 1];
+                double difference = intervals[i] - intervals[i - 1];
 
-                sumSquaredDifferences +=
-                    difference * difference;
+                sumSquaredDifferences += difference * difference;
             }
-
-            return Math.Sqrt(
-                sumSquaredDifferences /
-                (intervals.Count - 1));
+            return Math.Sqrt(sumSquaredDifferences / (intervals.Count - 1));
         }
 
         public static double CalculateHeartRate(IEnumerable<double> ppIntervalsMs)
         {
-            List<double> validIntervals =
-                ppIntervalsMs
-                    .Where(interval => interval > 0)
-                    .ToList();
+            List<double> validIntervals = ppIntervalsMs.Where(interval => interval > 0).ToList();
 
             if (validIntervals.Count == 0)
             {
                 return 0.0;
             }
 
-            double meanPpIntervalMs =
-                validIntervals.Average();
+            double meanPpIntervalMs = validIntervals.Average();
 
             return 60000.0 / meanPpIntervalMs;
         }
