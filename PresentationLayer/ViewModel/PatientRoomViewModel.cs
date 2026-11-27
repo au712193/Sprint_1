@@ -332,16 +332,26 @@ namespace PresentationLayer.ViewModel
             {
                 if (HasAlarm && AlarmPriority == AlarmPriority.Medium)
                 {
-                    return _isBlinkOn
-                        ? Color.FromArgb("#F5C400")
-                        : Color.FromArgb("#FDE68A");
+                    if (_isBlinkOn)
+                    {
+                        return Color.FromArgb("#F5C400");
+                    }
+                    else
+                    {
+                        return Color.FromArgb("#FDE68A");
+                    }
                 }
 
                 if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
-                    return _isBlinkOn
-                        ? Color.FromArgb("#00A6B2")
-                        : Color.FromArgb("#7AD3DA");
+                    if (_isBlinkOn)
+                    {
+                        return Color.FromArgb("#00A6B2");
+                    }
+                    else
+                    {
+                        return Color.FromArgb("#7AD3DA");
+                    }
                 }
 
                 if (IsSnoozed)
@@ -384,10 +394,20 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        public Color AcknowledgementColor =>
-            HasAlarm && !IsAcknowledged
-                ? Color.FromArgb("#B51F1F")
-                : Color.FromArgb("#353A42");
+        public Color AcknowledgementColor
+        {
+            get
+            {
+                if (HasAlarm && !IsAcknowledged)
+                {
+                    return Color.FromArgb("#B51F1F");
+                }
+                else
+                {
+                    return Color.FromArgb("#353A42");
+                }
+            }
+        }
 
         public bool ShowActionButton => HasAlarm;
 
@@ -425,18 +445,36 @@ namespace PresentationLayer.ViewModel
             {
                 if (HasAlarm && AlarmPriority == AlarmPriority.Medium)
                 {
-                    if (IsAcknowledged) return Color.FromArgb("#FFF5C2");
-                    return _isBlinkOn
-                        ? Color.FromArgb("#FFEA7A")
-                        : Color.FromArgb("#FFF9DB");
+                    if (IsAcknowledged)
+                    {
+                        return Color.FromArgb("#FFF5C2");
+                    }
+
+                    if (_isBlinkOn)
+                    {
+                        return Color.FromArgb("#FFEA7A");
+                    }
+                    else
+                    {
+                        return Color.FromArgb("#FFF9DB");
+                    }
                 }
 
                 if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
-                    if (IsAcknowledged) return Color.FromArgb("#D7F2F4");
-                    return _isBlinkOn
-                        ? Color.FromArgb("#B8E7EA")
-                        : Color.FromArgb("#EAF8F9");
+                    if (IsAcknowledged)
+                    {
+                        return Color.FromArgb("#D7F2F4");
+                    }
+
+                    if (_isBlinkOn)
+                    {
+                        return Color.FromArgb("#B8E7EA");
+                    }
+                    else
+                    {
+                        return Color.FromArgb("#EAF8F9");
+                    }
                 }
 
                 if (IsSnoozed)
@@ -493,6 +531,8 @@ namespace PresentationLayer.ViewModel
             OnPropertyChanged(nameof(ActionButtonColor));
 
             OnPropertyChanged(nameof(RowBackgroundColor));
+
+            UpdateBlinkingState();
         }
 
         public event PropertyChangedEventHandler?
