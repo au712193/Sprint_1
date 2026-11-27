@@ -99,6 +99,17 @@ namespace PresentationLayer.ViewModel
                     HandleAlarm(roomNumber, alarm);
                 });
             };
+            session.ReferenceCompleted += (targetRoomNumber, result) =>
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    PatientRoomViewModel? targetRoom = GetRoom(targetRoomNumber);
+                    if (targetRoom is not null)
+                    {
+                        targetRoom.SetReferenceValues(result.RmssdMs, result.HeartRateBpm);
+                    }
+                });
+            };
         }
 
         private static string GetPatientNameForRoom(int roomNumber) => roomNumber switch

@@ -44,7 +44,9 @@ namespace BusinessLogic
         }
 
         public event Action<IAlarm>? AlarmTriggered;
-        
+        public event Action<int, ReferenceResult>? ReferenceCompleted;
+
+
         private void WireEvents() //Events håndtering
         {
             _socketServer.DataReceived += HandleIncomingData; //Når socketserver modtager data skal HandleIncomingData kaldes.
@@ -53,6 +55,7 @@ namespace BusinessLogic
             _referenceMeasurement.ReferenceCompleted += result =>
             {
                 _alarmController.SetReferenceBaseline(result.RmssdMs, result.HeartRateBpm);
+                ReferenceCompleted?.Invoke(RoomNumber, result);
             };
 
             _alarmController.AlarmTriggered += alarm =>

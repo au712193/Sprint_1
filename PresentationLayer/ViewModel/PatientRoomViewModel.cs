@@ -24,6 +24,13 @@ namespace PresentationLayer.ViewModel
         private CancellationTokenSource? _blinkCts;
         private AlarmPriority _alarmPriority =
             AlarmPriority.None;
+        private double _referencePrv;
+        private double _referenceHeartRate;
+        private string _referenceCompletedMessage = string.Empty;
+        private bool _showReferenceCompletedBanner;
+        private int _bannerToken;
+        public int RoomNumber { get; }
+        public bool HasReferenceValues => HasPatient && _referencePrv > 0 && _referenceHeartRate > 0;
 
         public event Action? AlarmStopped;
 
@@ -34,8 +41,86 @@ namespace PresentationLayer.ViewModel
             AlarmActionCommand =
                 new Command(HandleAlarmAction);
         }
+        public string ReferencePrvText
+        {
+            get
+            {
+                if (!HasPatient || _referencePrv <= 0)
+                {
+                    return string.Empty;
+                }
 
-        public int RoomNumber { get; }
+                return $"Ref. PRV: {_referencePrv:F1} ms";
+            }
+        }
+        public string ReferenceHeartRateText
+        {
+            get
+            {
+                if (!HasPatient || _referenceHeartRate <= 0)
+                {
+                    return string.Empty;
+                }
+
+                return $"Ref. Puls: {_referenceHeartRate:F0} BPM";
+            }
+        }
+
+        public string ReferenceCompletedMessage
+        {
+            get => _referenceCompletedMessage;
+            private set
+            {
+                if (_referenceCompletedMessage == value)
+                {
+                    return;
+                }
+
+                _referenceCompletedMessage = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public bool ShowReferenceCompletedBanner
+        {
+            get => _showReferenceCompletedBanner;
+            private set
+            {
+                if (_showReferenceCompletedBanner == value)
+                {
+                    return;
+                }
+
+                _showReferenceCompletedBanner = value;
+                OnPropertyChanged();
+            }
+        }
+        public void SetReferenceValues(double rmssdMs, double heartRateBpm)
+        {
+            _referencePrv = rmssdMs;
+            _referenceHeartRate = heartRateBpm;
+
+            OnPropertyChanged(nameof(ReferencePrvText));
+            OnPropertyChanged(nameof(ReferenceHeartRateText));
+            OnPropertyChanged(nameof(HasReferenceValues));
+
+            _ = ShowCompletedMessageAsync();
+        }
+        private async Task ShowCompletedMessageAsync()
+        {
+            int currentToken = ++_bannerToken;
+
+            ReferenceCompletedMessage =
+                $"Referencemåling færdig — Ref. PRV: {_referencePrv:F1} ms · Ref. Puls: {_referenceHeartRate:F0} BPM";
+            ShowReferenceCompletedBanner = true;
+
+            await Task.Delay(3500);
+
+            if (currentToken == _bannerToken)
+            {
+                ShowReferenceCompletedBanner = false;
+            }
+        }
 
         public string PatientName
         {

@@ -217,7 +217,31 @@
                                         Text="{Binding CurrentHeartRateText}"
                                         FontSize="11"
                                         TextColor="#5E697A" />
-
+                                    <!-- Under aktuel PRV og aktuel puls i kolonne 1 -->
+                                    <Border
+                                        BackgroundColor="#EEF4F6"
+                                        Stroke="#CBD5E1"
+                                        StrokeThickness="1"
+                                        Padding="6,3"
+                                        Margin="0,3,0,0"
+                                        HorizontalOptions="Start"
+                                        IsVisible="{Binding HasReferenceValues}">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="4" />
+                                        </Border.StrokeShape>
+                                        <HorizontalStackLayout Spacing="10">
+                                            <Label
+                                                Text="{Binding ReferencePrvText}"
+                                                FontSize="10"
+                                                FontAttributes="Bold"
+                                                TextColor="#1F4E5F" />
+                                            <Label
+                                                Text="{Binding ReferenceHeartRateText}"
+                                                FontSize="10"
+                                                FontAttributes="Bold"
+                                                TextColor="#1F4E5F" />
+                                        </HorizontalStackLayout>
+                                    </Border>
                                 </VerticalStackLayout>
 
                                 <!-- Forbindelse -->
@@ -294,7 +318,26 @@
                                     Padding="10,8"
                                     MinimumHeightRequest="42"
                                     VerticalOptions="Center" />
-
+                                <!-- Besked henover stuen i 3,5 sek., når referencemåling er færdig -->
+                                <Border
+                                    Grid.ColumnSpan="6"
+                                    IsVisible="{Binding ShowReferenceCompletedBanner}"
+                                    BackgroundColor="#1D2632"
+                                    Stroke="#2C923D"
+                                    StrokeThickness="1.5"
+                                    Padding="14,6"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="6" />
+                                    </Border.StrokeShape>
+                                    <Label
+                                        Text="{Binding ReferenceCompletedMessage}"
+                                        FontSize="12"
+                                        FontAttributes="Bold"
+                                        TextColor="White"
+                                        HorizontalTextAlignment="Center" />
+                                </Border>
                                 <!-- Skillelinje mellem rækker -->
                                 <BoxView
                                     Grid.ColumnSpan="6"
