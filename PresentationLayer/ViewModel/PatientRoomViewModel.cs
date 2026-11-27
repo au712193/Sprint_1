@@ -22,8 +22,7 @@ namespace PresentationLayer.ViewModel
         private bool _isSnoozed;
         private bool _isBlinkOn = true;
         private CancellationTokenSource? _blinkCts;
-        private AlarmPriority _alarmPriority =
-            AlarmPriority.None;
+        private AlarmPriority _alarmPriority = AlarmPriority.None;
         private double _referencePrv;
         private double _referenceHeartRate;
         private string _referenceCompletedMessage = string.Empty;
