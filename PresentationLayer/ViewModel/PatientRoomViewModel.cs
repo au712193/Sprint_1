@@ -285,14 +285,12 @@ namespace PresentationLayer.ViewModel
         {
             get
             {
-                if (HasAlarm &&
-                    AlarmPriority == AlarmPriority.Medium)
+                if (HasAlarm && AlarmPriority == AlarmPriority.Medium)
                 {
                     return "MEDIUM ALARM";
                 }
 
-                if (HasAlarm &&
-                    AlarmPriority == AlarmPriority.Low)
+                if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
                     return "LOW ALARM";
                 }
@@ -324,11 +322,6 @@ namespace PresentationLayer.ViewModel
 
                 if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
-                    if (_isBlinkOn)
-                    {
-                        return Color.FromArgb("#00A6B2");
-                    }
-                    else
                     {
                         return Color.FromArgb("#7AD3DA");
                     }
@@ -347,8 +340,7 @@ namespace PresentationLayer.ViewModel
         {
             get
             {
-                if (HasAlarm &&
-                    AlarmPriority == AlarmPriority.Low)
+                if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
                     return Colors.White;
                 }
