@@ -72,7 +72,7 @@ namespace BusinessLogic
 
                 double relativeDifference = Math.Abs(ppMs - median) / median;
 
-                if (relativeDifference > 0.30)
+                if (relativeDifference > 0.50)
                 {
                     return false;
                 }
