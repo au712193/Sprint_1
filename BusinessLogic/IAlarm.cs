@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace BusinessLogic
 {
@@ -12,7 +10,6 @@ namespace BusinessLogic
         AlarmController.AlarmPriority Priority { get; }
 
         void Send(AlarmController.AlarmPriority priority, string message);
-
         void Stop();
     }
 }
