@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -9,66 +10,59 @@ namespace DataAccess
 {
     public class SocketServer
     {
-        private Socket? _listenerSocket; // Socket til at lytte efter indkommende klientforbindelser
-        private Socket? _clientHandler; // Socket til at håndtere den forbundne klient
-        private Thread? _serverThread; // Baggrundstråd til at lytte efter klientforbindelser
-        private bool _isRunning; // Flag til at indikere, om serveren kører
-
-        public event Action<long, double> DataReceived; // Event til at informere om modtagne data (PRV-værdier)
-        public event Action<string> StatusChanged; // Event til at informere om statusændringer (f.eks. klientforbindelse, fejl
         private readonly int _port;
+        private Socket? _listenerSocket;
+        private Socket? _clientHandler;
+        private Thread? _serverThread;
+        private bool _isRunning;
+
+        public event Action<long, double>? DataReceived;
+        public event Action<string>? StatusChanged;
 
         public SocketServer(int port = 2000)
         {
             _port = port;
         }
 
-        public void Connect() // Metode til at starte serveren og lytte efter klientforbindelser
+        public void Connect()
         {
-            if (_isRunning) return; // Undgå at starte serveren igen, hvis den allerede kører
+            if (_isRunning) return;
 
-            _isRunning = true; // Indikerer, at serveren kører
-
-            // Opretter en eksplicit baggrundstråd iht. pensum og <<thread>> i klassediagrammet
-            _serverThread = new Thread(ListenLoop) // Start lytte-loopet i en separat tråd
+            _isRunning = true;
+            _serverThread = new Thread(ListenLoop)
             {
-                IsBackground = true, // Sørger for, at tråden ikke forhindrer applikationen i at lukke
-                Name = "ServerSocketListenerThread" // Navngiver tråden for nemmere fejlfinding
+                IsBackground = true,
+                Name = "ServerSocketListenerThread"
             };
-            _serverThread.Start(); // Starter tråden, som vil køre ListenLoop-metoden
+            _serverThread.Start();
         }
 
-        private void ListenLoop() // Metode, der kører i baggrundstråden og håndterer klientforbindelser
+        private void ListenLoop()
         {
-            try // Opretter en TCP/IP-socket og binder den til port 2000
+            try
             {
-                IPAddress ipAddress = IPAddress.Any; // Lytter på alle tilgængelige netværksinterfaces
-                IPEndPoint ipEndPoint = new IPEndPoint(ipAddress, _port); // Bruger den konfigurerede port
+                var ipEndPoint = new IPEndPoint(IPAddress.Any, _port);
+                _listenerSocket = new Socket(ipEndPoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                _listenerSocket.Bind(ipEndPoint);
+                _listenerSocket.Listen(10);
 
-                _listenerSocket = new Socket(ipEndPoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp); // Opretter en TCP-socket
-                _listenerSocket.Bind(ipEndPoint); // Binder socketen til den specificerede IP-adresse og port
-                _listenerSocket.Listen(10); // Starter lytning efter indkommende forbindelser med en backlog på 10
+                StatusChanged?.Invoke($"Lytter på port {_port} (venter på ESP32)...");
 
-                StatusChanged?.Invoke($"Lytter på port {_port} (venter på ESP32)..."); // Informerer om, at serveren er klar til at modtage forbindelser
-
-                // Ydre løkke: Tillader ny klientforbindelse hvis ESP32 genstarter eller mister Wi-Fi
-                while (_isRunning) // Fortsætter med at lytte efter nye klientforbindelser, så længe serveren kører
+                while (_isRunning)
                 {
-                    _clientHandler = _listenerSocket.Accept(); // Blokerer tråden, indtil en klient (ESP32) opretter forbindelse
-                    StatusChanged?.Invoke("Klient forbundet!"); // Informerer om, at en klient er forbundet
-
-                    Receive(); // Håndterer modtagelsen for den forbundne klient
-
-                    StatusChanged?.Invoke("Klient afbrød. Venter på ny forbindelse..."); // Informerer om, at klienten har afbrudt forbindelsen, og serveren venter på en ny forbindelse
+                    _clientHandler = _listenerSocket.Accept();
+                    StatusChanged?.Invoke("Klient forbundet!");
+                    Receive();
+                    StatusChanged?.Invoke("Klient afbrød. Venter på ny forbindelse...");
                 }
             }
-            catch (SocketException ex) // Håndterer socket-relaterede fejl, f.eks. hvis porten allerede er i brug
+            catch (SocketException ex)
             {
-                StatusChanged?.Invoke($"Socket-fejl: {ex.Message}"); // Informerer om socket-fejl
+                StatusChanged?.Invoke($"Socket-fejl: {ex.Message}");
             }
-            finally // Sørger for, at socketen lukkes korrekt, når serveren stopper
+            finally
             {
-                _listenerSocket?.Close(); // Lukker lytte-socketen, hvis den er oprettet
+                _listenerSocket?.Close();
             }
         }
 
@@ -83,7 +77,7 @@ namespace DataAccess
 
                 while (_isRunning && _clientHandler.Connected)
                 {
-                    string? line = reader.ReadLine(); // Læser én "Tid,Volt"-linje ad gangen
+                    string? line = reader.ReadLine();
                     if (line == null) break;
 
                     string[] values = line.Trim().Split(',');
@@ -91,7 +85,6 @@ namespace DataAccess
                         long.TryParse(values[0].Trim(), out long time) &&
                         double.TryParse(values[1].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double voltage))
                     {
-                        Console.WriteLine($"Tid: {time}, Volt: {voltage}");
                         DataReceived?.Invoke(time, voltage);
                     }
                 }
@@ -99,6 +92,5 @@ namespace DataAccess
             catch (IOException) { }
             catch (SocketException) { }
         }
-
     }
 }

@@ -1,25 +1,25 @@
 ﻿using DataAccess;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 
 namespace BusinessLogic
 {
     public class MonitoringSession
     {
-        private readonly List<IObserver> _observers = new(); //GoF observer oprettes
+        private readonly List<IObserver> _observers = new();
         private readonly PeakDetector _peakDetector;
         private readonly ReferenceMeasurement _referenceMeasurement;
         private readonly PRVAnalysis _prvAnalysis;
         private readonly SocketServer _socketServer;
-        private string _status = "Normal"; //Status sættes til "normal"
-        public event Action<bool>? ConnectionChanged; //Event ConnectionChanged til socketserveren.
+        private readonly AlarmController _alarmController;
+        private readonly object _observerLock = new();
+
+        public event Action<bool>? ConnectionChanged;
         public event Action<IAlarm>? AlarmTriggered;
         public event Action<int, ReferenceResult>? ReferenceCompleted;
-        private readonly object _observerLock = new(); //obeject af Observer, for at kunne lave en Lock.
-        private readonly AlarmController _alarmController;
+
         public int RoomNumber { get; }
-        
+
         public MonitoringSession(int roomNumber, int port)
         {
             RoomNumber = roomNumber;
@@ -33,10 +33,10 @@ namespace BusinessLogic
             _socketServer.Connect();
         }
 
-        private void WireEvents() //Events håndtering
+        private void WireEvents()
         {
-            _socketServer.DataReceived += HandleIncomingData; //Når socketserver modtager data skal HandleIncomingData kaldes.
-            _socketServer.StatusChanged += HandleSocketStatusChanged; //Hvis status'en ændres skal handleSocketStatusChanged kaldes.
+            _socketServer.DataReceived += HandleIncomingData;
+            _socketServer.StatusChanged += HandleSocketStatusChanged;
 
             _referenceMeasurement.ReferenceCompleted += result =>
             {
@@ -50,25 +50,25 @@ namespace BusinessLogic
             };
         }
 
-        private void HandleSocketStatusChanged(string socketStatus) //Håndterer socketStatus. 
+        private void HandleSocketStatusChanged(string socketStatus)
         {
-            if (socketStatus.Contains("Klient forbundet", StringComparison.OrdinalIgnoreCase)) //hvis socketServer indeholder "klient forbundet. sættes connectionChanged til invoke(true). Ignorer hvis det er forskelligt ift. store eller små bogstaver.
+            if (socketStatus.Contains("Klient forbundet", StringComparison.OrdinalIgnoreCase))
             {
                 ConnectionChanged?.Invoke(true);
             }
-            else if (socketStatus.Contains("Klient afbrød", StringComparison.OrdinalIgnoreCase)) //hvis socketServer indeholder "klient afbrød. sættes connectionChanged til invoke(false). Ignorer hvis det er forskelligt ift. store eller små bogstaver.
-            { 
+            else if (socketStatus.Contains("Klient afbrød", StringComparison.OrdinalIgnoreCase))
+            {
                 ConnectionChanged?.Invoke(false);
             }
         }
 
         public void Attach(IObserver observer)
         {
-            lock (_observerLock) // Sørger for at kun én tråd ad gangen kan ændre observer-listen.
+            lock (_observerLock)
             {
-                if (!_observers.Contains(observer)) //Hvis ikke oberserverlisten er registreret 
+                if (!_observers.Contains(observer))
                 {
-                    _observers.Add(observer); //Tilføjes observeren til listen over observerer. 
+                    _observers.Add(observer);
                 }
             }
         }
@@ -96,68 +96,45 @@ namespace BusinessLogic
 
         public void HandleIncomingData(long sample, double amplitude)
         {
-            if (!_referenceMeasurement.IsRecording && !_referenceMeasurement.IsCompleted) //Når der kommer data startes referencemålingen, hvis ikke referencemålingen allerede er i gang eller at den er færdig.
+            if (!_referenceMeasurement.IsRecording && !_referenceMeasurement.IsCompleted)
             {
                 _referenceMeasurement.Start();
             }
 
-            long? peakSample = _peakDetector.FindPeak(sample, amplitude); //Undersøger om samplet indeholder et peak.
-            _referenceMeasurement.AddSample(sample, peakSample);  //Sender sample og eventuelt peak videre til referencemålingen.
+            long? peakSample = _peakDetector.FindPeak(sample, amplitude);
+            _referenceMeasurement.AddSample(sample, peakSample);
 
-            if (peakSample.HasValue)
+            if (!peakSample.HasValue)
             {
-                _prvAnalysis.AddPeak(peakSample.Value);
+                return;
+            }
 
-                double prv =
-                    _prvAnalysis.CurrentPRV;
+            _prvAnalysis.AddPeak(peakSample.Value);
 
-                double heartRate =
-                    _prvAnalysis.CurrentHeartRate;
+            double prv = _prvAnalysis.CurrentPRV;
+            double heartRate = _prvAnalysis.CurrentHeartRate;
 
-                if (prv > 0 && heartRate > 0)
-                {
-                    _alarmController.Evaluate(
-                        peakSample.Value,
-                        prv,
-                        heartRate);
-
-                    _status = GetCurrentStatus();
-
-                    Debug.WriteLine($"[SESSION] Stue {RoomNumber} | Sample={peakSample.Value} | PRV={prv:F1} | Puls={heartRate:F1} | Status={GetCurrentStatus()}");
-                    
-                    Notify();
-                }
-                if (sample % 200 == 0)
-                {
-                    Debug.WriteLine($"[SESSION R{RoomNumber}] sample={sample}, amp={amplitude:F2}, peak={peakSample?.ToString() ?? "-"}");
-                }
-
-                if (peakSample.HasValue)
-                {
-                    Debug.WriteLine($"[PEAK R{RoomNumber}] peakSample={peakSample.Value}, prv={_prvAnalysis.CurrentPRV:F1}, hr={_prvAnalysis.CurrentHeartRate:F1}");
-                }
+            if (prv > 0 && heartRate > 0)
+            {
+                _alarmController.Evaluate(peakSample.Value, prv, heartRate);
+                Notify();
             }
         }
 
         public void ResetAlarm()
         {
             _alarmController.ResetAlarm();
-
-            _status = GetCurrentStatus();
-
             Notify();
         }
 
-        private string GetCurrentStatus() // Returnerer den aktuelle status baseret på PRVAnalysis' alarmtilstand.
+        private string GetCurrentStatus()
         {
-            if (_alarmController.CurrentPriority ==
-                AlarmController.AlarmPriority.Medium)
+            if (_alarmController.CurrentPriority == AlarmController.AlarmPriority.Medium)
             {
                 return "MediumAlarm";
             }
 
-            if (_alarmController.CurrentPriority ==
-                AlarmController.AlarmPriority.Low)
+            if (_alarmController.CurrentPriority == AlarmController.AlarmPriority.Low)
             {
                 return "LowAlarm";
             }
@@ -170,4 +147,4 @@ namespace BusinessLogic
             return "Normal";
         }
     }
-} 
+}

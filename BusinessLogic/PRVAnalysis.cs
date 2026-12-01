@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 
 namespace BusinessLogic
@@ -13,9 +12,8 @@ namespace BusinessLogic
         private readonly Queue<double> _ppIntervalsMs = new();
         private readonly double _samplePeriodMs;
         private long? _lastPeakSample;
-        public double LatestPeakToPeakMs { get; private set; }
+
         public double CurrentPRV { get; private set; }
-        public double CurrentMeanPP { get; private set; }
         public double CurrentHeartRate { get; private set; }
 
         public PRVAnalysis()
@@ -23,7 +21,7 @@ namespace BusinessLogic
             _samplePeriodMs = 1000.0 / SampleRateHz;
         }
 
-        public void AddPeak(long peakSample) 
+        public void AddPeak(long peakSample)
         {
             lock (_lock)
             {
@@ -33,17 +31,14 @@ namespace BusinessLogic
                     return;
                 }
 
-                double ppMs = (peakSample - _lastPeakSample.Value) *  _samplePeriodMs;
-
+                double ppMs = (peakSample - _lastPeakSample.Value) * _samplePeriodMs;
                 _lastPeakSample = peakSample;
 
                 if (!IsValidPeakToPeak(ppMs))
                 {
-                    Debug.WriteLine($"[SKIPPED PP] sample={peakSample} | ppMs={ppMs:F1} | prv={CurrentPRV:F1} | hr={CurrentHeartRate:F1}");
                     return;
                 }
 
-                LatestPeakToPeakMs = ppMs;
                 _ppIntervalsMs.Enqueue(ppMs);
 
                 while (_ppIntervalsMs.Count > MaximumIntervalCount)
@@ -52,7 +47,6 @@ namespace BusinessLogic
                 }
 
                 CurrentPRV = CalculatePRV(_ppIntervalsMs);
-                CurrentMeanPP = _ppIntervalsMs.Average();
                 CurrentHeartRate = CalculateHeartRate(_ppIntervalsMs);
             }
         }
@@ -66,13 +60,15 @@ namespace BusinessLogic
 
             if (_ppIntervalsMs.Count >= 5)
             {
-                List<double> sortedIntervals = _ppIntervalsMs.TakeLast(5).OrderBy(interval => interval).ToList();
+                List<double> sortedIntervals = _ppIntervalsMs
+                    .TakeLast(5)
+                    .OrderBy(interval => interval)
+                    .ToList();
 
                 double median = sortedIntervals[sortedIntervals.Count / 2];
-
                 double relativeDifference = Math.Abs(ppMs - median) / median;
 
-                if (relativeDifference > 0.30)
+                if (relativeDifference > 0.50)
                 {
                     return false;
                 }
@@ -95,15 +91,17 @@ namespace BusinessLogic
             for (int i = 1; i < intervals.Count; i++)
             {
                 double difference = intervals[i] - intervals[i - 1];
-
                 sumSquaredDifferences += difference * difference;
             }
+
             return Math.Sqrt(sumSquaredDifferences / (intervals.Count - 1));
         }
 
         public static double CalculateHeartRate(IEnumerable<double> ppIntervalsMs)
         {
-            List<double> validIntervals = ppIntervalsMs.Where(interval => interval > 0).ToList();
+            List<double> validIntervals = ppIntervalsMs
+                .Where(interval => interval > 0)
+                .ToList();
 
             if (validIntervals.Count == 0)
             {
@@ -111,7 +109,6 @@ namespace BusinessLogic
             }
 
             double meanPpIntervalMs = validIntervals.Average();
-
             return 60000.0 / meanPpIntervalMs;
         }
     }

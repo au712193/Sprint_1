@@ -1,10 +1,8 @@
-using BusinessLogic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 
-using AlarmPriority =
-    BusinessLogic.AlarmController.AlarmPriority;
+using AlarmPriority = BusinessLogic.AlarmController.AlarmPriority;
 
 namespace PresentationLayer.ViewModel
 {
@@ -26,55 +24,30 @@ namespace PresentationLayer.ViewModel
         private string _referenceCompletedMessage = string.Empty;
         private bool _showReferenceCompletedBanner;
         private int _bannerToken;
-        public int RoomNumber { get; }
-        public bool HasReferenceValues => HasPatient && _referencePrv > 0 && _referenceHeartRate > 0;
+
         public event Action? AlarmStopped;
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public int RoomNumber { get; }
+        public ICommand AlarmActionCommand { get; }
+
         public bool HasPatient => !string.IsNullOrWhiteSpace(PatientName) && PatientName != "Ledig stue";
+        public bool HasReferenceValues => HasPatient && _referencePrv > 0 && _referenceHeartRate > 0;
         public string CurrentPrvText => HasPatient && CurrentPrv > 0 ? $"PRV: {CurrentPrv:F1} ms" : string.Empty;
         public string CurrentHeartRateText => HasPatient && CurrentHeartRate > 0 ? $"Puls: {CurrentHeartRate:F0} BPM" : string.Empty;
+        public string ReferencePrvText => HasPatient && _referencePrv > 0 ? $"Ref. PRV: {_referencePrv:F1} ms" : string.Empty;
+        public string ReferenceHeartRateText => HasPatient && _referenceHeartRate > 0 ? $"Ref. Puls: {_referenceHeartRate:F0} BPM" : string.Empty;
         public string ConnectionSymbol => IsConnected ? "●" : "✖";
         public Color ConnectionColor => IsConnected ? Color.FromArgb("#2C923D") : Color.FromArgb("#3F444C");
         public bool ShowActionButton => HasAlarm;
         public string ActionButtonText => IsAcknowledged ? "Stop alarm" : "Kvittér";
-        public ICommand AlarmActionCommand { get; }
-
-        public event PropertyChangedEventHandler? PropertyChanged;
-        public string ReferencePrvText
-        {
-            get
-            {
-                if (!HasPatient || _referencePrv <= 0)
-                {
-                    return string.Empty;
-                }
-
-                return $"Ref. PRV: {_referencePrv:F1} ms";
-            }
-        }
-
-        public string ReferenceHeartRateText
-        {
-            get
-            {
-                if (!HasPatient || _referenceHeartRate <= 0)
-                {
-                    return string.Empty;
-                }
-
-                return $"Ref. Puls: {_referenceHeartRate:F0} BPM";
-            }
-        }
 
         public string ReferenceCompletedMessage
         {
             get => _referenceCompletedMessage;
             private set
             {
-                if (_referenceCompletedMessage == value)
-                {
-                    return;
-                }
-
+                if (_referenceCompletedMessage == value) return;
                 _referenceCompletedMessage = value;
                 OnPropertyChanged();
             }
@@ -85,11 +58,7 @@ namespace PresentationLayer.ViewModel
             get => _showReferenceCompletedBanner;
             private set
             {
-                if (_showReferenceCompletedBanner == value)
-                {
-                    return;
-                }
-
+                if (_showReferenceCompletedBanner == value) return;
                 _showReferenceCompletedBanner = value;
                 OnPropertyChanged();
             }
@@ -98,36 +67,27 @@ namespace PresentationLayer.ViewModel
         public string PatientName
         {
             get => _patientName;
-
             set
             {
-                if (_patientName == value)
-                {
-                    return;
-                }
-
+                if (_patientName == value) return;
                 _patientName = value;
-
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HasPatient));
+                OnPropertyChanged(nameof(HasReferenceValues));
                 OnPropertyChanged(nameof(CurrentPrvText));
                 OnPropertyChanged(nameof(CurrentHeartRateText));
+                OnPropertyChanged(nameof(ReferencePrvText));
+                OnPropertyChanged(nameof(ReferenceHeartRateText));
             }
         }
 
         public double CurrentPrv
         {
             get => _currentPrv;
-
             set
             {
-                if (Math.Abs(_currentPrv - value) < 0.01)
-                {
-                    return;
-                }
-
+                if (Math.Abs(_currentPrv - value) < 0.01) return;
                 _currentPrv = value;
-
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CurrentPrvText));
             }
@@ -136,35 +96,22 @@ namespace PresentationLayer.ViewModel
         public double CurrentHeartRate
         {
             get => _currentHeartRate;
-
             set
             {
-                if (Math.Abs(_currentHeartRate - value) < 0.01)
-                {
-                    return;
-                }
-
+                if (Math.Abs(_currentHeartRate - value) < 0.01) return;
                 _currentHeartRate = value;
-
                 OnPropertyChanged();
-                OnPropertyChanged(
-                    nameof(CurrentHeartRateText));
+                OnPropertyChanged(nameof(CurrentHeartRateText));
             }
         }
 
-        public bool IsConnected 
+        public bool IsConnected
         {
             get => _isConnected;
-
             set
             {
-                if (_isConnected == value)
-                {
-                    return;
-                }
-
+                if (_isConnected == value) return;
                 _isConnected = value;
-
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(ConnectionText));
                 OnPropertyChanged(nameof(ConnectionSymbol));
@@ -175,53 +122,26 @@ namespace PresentationLayer.ViewModel
         public string ConnectionDetails
         {
             get => _connectionDetails;
-
             set
             {
-                if (_connectionDetails == value)
-                {
-                    return;
-                }
-
+                if (_connectionDetails == value) return;
                 _connectionDetails = value;
-
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(ConnectionText));
             }
         }
 
-        public string ConnectionText
-        {
-            get
-            {
-                if (IsConnected)
-                {
-                    return "Aktiv";
-                }
-
-                if (string.IsNullOrWhiteSpace(ConnectionDetails))
-                {
-                    return "Inaktiv";
-                }
-
-                return $"Inaktiv ({ConnectionDetails})";
-            }
-        }
+        public string ConnectionText => IsConnected
+            ? "Aktiv"
+            : (string.IsNullOrWhiteSpace(ConnectionDetails) ? "Inaktiv" : $"Inaktiv ({ConnectionDetails})");
 
         public AlarmPriority AlarmPriority
         {
             get => _alarmPriority;
-
             set
             {
-                if (_alarmPriority == value)
-                {
-                    return;
-                }
-
+                if (_alarmPriority == value) return;
                 _alarmPriority = value;
-
-                OnPropertyChanged();
                 NotifyAlarmProperties();
             }
         }
@@ -229,21 +149,11 @@ namespace PresentationLayer.ViewModel
         public bool HasAlarm
         {
             get => _hasAlarm;
-
             set
             {
-                if (_hasAlarm == value)
-                {
-                    return;
-                }
-
+                if (_hasAlarm == value) return;
                 _hasAlarm = value;
-
-                if (!_hasAlarm)
-                {
-                    _isAcknowledged = false;
-                }
-
+                if (!_hasAlarm) _isAcknowledged = false;
                 NotifyAlarmProperties();
             }
         }
@@ -251,32 +161,21 @@ namespace PresentationLayer.ViewModel
         public bool IsAcknowledged
         {
             get => _isAcknowledged;
-
             set
             {
-                if (_isAcknowledged == value)
-                {
-                    return;
-                }
-
+                if (_isAcknowledged == value) return;
                 _isAcknowledged = value;
-
                 NotifyAlarmProperties();
             }
         }
+
         public bool IsSnoozed
         {
             get => _isSnoozed;
-
             set
             {
-                if (_isSnoozed == value)
-                {
-                    return;
-                }
-
+                if (_isSnoozed == value) return;
                 _isSnoozed = value;
-
                 NotifyAlarmProperties();
             }
         }
@@ -285,22 +184,9 @@ namespace PresentationLayer.ViewModel
         {
             get
             {
-                if (HasAlarm && AlarmPriority == AlarmPriority.Medium)
-                {
-                    return "MEDIUM ALARM";
-                }
-
-                if (HasAlarm && AlarmPriority == AlarmPriority.Low)
-                {
-                    return "LOW ALARM";
-                }
-
-                if (IsSnoozed)
-                {
-                    return "Alarm sat på pause";
-                }
-
-                return "Ingen alarm";
+                if (HasAlarm && AlarmPriority == AlarmPriority.Medium) return "MEDIUM ALARM";
+                if (HasAlarm && AlarmPriority == AlarmPriority.Low) return "LOW ALARM";
+                return IsSnoozed ? "Alarm sat på pause" : "Ingen alarm";
             }
         }
 
@@ -309,97 +195,32 @@ namespace PresentationLayer.ViewModel
             get
             {
                 if (HasAlarm && AlarmPriority == AlarmPriority.Medium)
-                {
-                    if (_isBlinkOn)
-                    {
-                        return Color.FromArgb("#F5C400");
-                    }
-                    else
-                    {
-                        return Color.FromArgb("#FDE68A");
-                    }
-                }
+                    return Color.FromArgb(_isBlinkOn ? "#F5C400" : "#FDE68A");
 
                 if (HasAlarm && AlarmPriority == AlarmPriority.Low)
-                {
-                    {
-                        return Color.FromArgb("#7AD3DA");
-                    }
-                }
+                    return Color.FromArgb(_isBlinkOn ? "#00A6B2" : "#7AD3DA");
 
-                if (IsSnoozed)
-                {
-                    return Color.FromArgb("#E5B94F");
-                }
-
-                return Color.FromArgb("#E5E7EB");
+                return Color.FromArgb(IsSnoozed ? "#E5B94F" : "#E5E7EB");
             }
         }
 
-        public Color AlarmTextColor
-        {
-            get
-            {
-                if (HasAlarm && AlarmPriority == AlarmPriority.Low)
-                {
-                    return Colors.White;
-                }
+        public Color AlarmTextColor =>
+            HasAlarm && AlarmPriority == AlarmPriority.Low ? Colors.White : Color.FromArgb("#202124");
 
-                return Color.FromArgb("#202124");
-            }
-        }
+        public string AcknowledgementText => !HasAlarm
+            ? (IsSnoozed ? "Sat på pause" : "–")
+            : (IsAcknowledged ? "✓ Ja" : "Nej");
 
-        public string AcknowledgementText
-        {
-            get
-            {
-                if (!HasAlarm)
-                {
-                    return IsSnoozed
-                        ? "Sat på pause"
-                        : "–";
-                }
-
-                return IsAcknowledged
-                    ? "✓ Ja"
-                    : "Nej";
-            }
-        }
-
-        public Color AcknowledgementColor
-        {
-            get
-            {
-                if (HasAlarm && !IsAcknowledged)
-                {
-                    return Color.FromArgb("#B51F1F");
-                }
-                else
-                {
-                    return Color.FromArgb("#353A42");
-                }
-            }
-        }
+        public Color AcknowledgementColor =>
+            Color.FromArgb(HasAlarm && !IsAcknowledged ? "#B51F1F" : "#353A42");
 
         public Color ActionButtonColor
         {
             get
             {
-                if (IsAcknowledged)
-                {
-                    return Color.FromArgb("#595B5E");
-                }
-
-                if (AlarmPriority == AlarmPriority.Medium)
-                {
-                    return Color.FromArgb("#9A7600");
-                }
-
-                if (AlarmPriority == AlarmPriority.Low)
-                {
-                    return Color.FromArgb("#007985");
-                }
-
+                if (IsAcknowledged) return Color.FromArgb("#595B5E");
+                if (AlarmPriority == AlarmPriority.Medium) return Color.FromArgb("#9A7600");
+                if (AlarmPriority == AlarmPriority.Low) return Color.FromArgb("#007985");
                 return Color.FromArgb("#595B5E");
             }
         }
@@ -410,53 +231,24 @@ namespace PresentationLayer.ViewModel
             {
                 if (HasAlarm && AlarmPriority == AlarmPriority.Medium)
                 {
-                    if (IsAcknowledged)
-                    {
-                        return Color.FromArgb("#FFF5C2");
-                    }
-
-                    if (_isBlinkOn)
-                    {
-                        return Color.FromArgb("#FFEA7A");
-                    }
-                    else
-                    {
-                        return Color.FromArgb("#FFF9DB");
-                    }
+                    if (IsAcknowledged) return Color.FromArgb("#FFF5C2");
+                    return Color.FromArgb(_isBlinkOn ? "#FFEA7A" : "#FFF9DB");
                 }
 
                 if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
-                    if (IsAcknowledged)
-                    {
-                        return Color.FromArgb("#D7F2F4");
-                    }
-
-                    if (_isBlinkOn)
-                    {
-                        return Color.FromArgb("#B8E7EA");
-                    }
-                    else
-                    {
-                        return Color.FromArgb("#EAF8F9");
-                    }
+                    if (IsAcknowledged) return Color.FromArgb("#D7F2F4");
+                    return Color.FromArgb(_isBlinkOn ? "#B8E7EA" : "#EAF8F9");
                 }
 
-                if (IsSnoozed)
-                {
-                    return Color.FromArgb("#FFF9E6");
-                }
-
-                return Colors.White;
+                return IsSnoozed ? Color.FromArgb("#FFF9E6") : Colors.White;
             }
         }
 
         public PatientRoomViewModel(int roomNumber)
         {
             RoomNumber = roomNumber;
-
-            AlarmActionCommand =
-                new Command(HandleAlarmAction);
+            AlarmActionCommand = new Command(HandleAlarmAction);
         }
 
         public void SetReferenceValues(double rmssdMs, double heartRateBpm)
@@ -474,7 +266,6 @@ namespace PresentationLayer.ViewModel
         private async Task ShowCompletedMessageAsync()
         {
             int currentToken = ++_bannerToken;
-
             ReferenceCompletedMessage = $"Referencemåling færdig — Ref. PRV: {_referencePrv:F1} ms · Ref. Puls: {_referenceHeartRate:F0} BPM";
             ShowReferenceCompletedBanner = true;
 
@@ -488,16 +279,13 @@ namespace PresentationLayer.ViewModel
 
         private void HandleAlarmAction()
         {
-            if (!HasAlarm)
-            {
-                return;
-            }
+            if (!HasAlarm) return;
 
-            if (!IsAcknowledged) //Første tryk stopper kun alarmlyden. Alarmen er stadig aktiv.
+            if (!IsAcknowledged)
             {
                 IsAcknowledged = true;
             }
-            else // Andet tryk sender reset til BusinessLogic.
+            else
             {
                 HasAlarm = false;
                 IsAcknowledged = false;
@@ -524,13 +312,7 @@ namespace PresentationLayer.ViewModel
             UpdateBlinkingState();
         }
 
-
-        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-        }
-
-        private void UpdateBlinkingState() // Blink så længe alarmen er aktiv og endnu ikke kvitteret (Fjern "&& !IsAcknowledged", hvis den skal blinke helt indtil "Stop alarm")
+        private void UpdateBlinkingState()
         {
             bool shouldBlink = HasAlarm && !IsAcknowledged;
 
@@ -557,11 +339,13 @@ namespace PresentationLayer.ViewModel
                     _isBlinkOn = !_isBlinkOn;
                     OnPropertyChanged(nameof(AlarmBackgroundColor));
                     OnPropertyChanged(nameof(RowBackgroundColor));
-
                     await Task.Delay(500, token);
                 }
             }
             catch (TaskCanceledException) { }
         }
+
+        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }

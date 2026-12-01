@@ -43,7 +43,7 @@ namespace BusinessLogic.Test
             prv.AddPeak(200);
 
             Assert.That(
-                prv.LatestPeakToPeakMs,
+                prv.CurrentPRV,
                 Is.EqualTo(1000).Within(0.1));
         }
     }
