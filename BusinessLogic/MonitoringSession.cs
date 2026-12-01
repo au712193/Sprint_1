@@ -33,17 +33,6 @@ namespace BusinessLogic
             _socketServer.Connect();
         }
 
-        public MonitoringSession(SocketServer socketServer) //Konstructor til tests. Når TCP ikke bruges kan programmet stadig køres. ################### 0 refs?
-        {
-            _socketServer = socketServer;
-            _peakDetector = new PeakDetector();
-            _referenceMeasurement = new ReferenceMeasurement();
-            _prvAnalysis = new PRVAnalysis();
-            _alarmController = new AlarmController();
-
-            WireEvents();
-        }
-
         private void WireEvents() //Events håndtering
         {
             _socketServer.DataReceived += HandleIncomingData; //Når socketserver modtager data skal HandleIncomingData kaldes.
