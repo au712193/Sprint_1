@@ -224,7 +224,7 @@ namespace PresentationLayer.ViewModel
             }
 
             using Stream assetStream = await FileSystem.OpenAppPackageFileAsync(fileName);
-            using var memoryStream = new MemoryStream();
+            var memoryStream = new MemoryStream();
             await assetStream.CopyToAsync(memoryStream);
             memoryStream.Position = 0;
 

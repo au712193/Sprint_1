@@ -46,14 +46,12 @@ namespace BusinessLogic
         public bool IsPrvThresholdExceeded => CurrentPRV > 0 && CurrentPRV < RmssdThreshold;
         public bool IsHeartRateThresholdExceeded => CurrentHeartRate > 0 && CurrentHeartRate >= HeartRateThreshold;
 
-        public AlarmController()
-            : this(new IAlarm[]
-            {
-                new AuditiveAlarm("Ingen aktiv alarm", LowAlarmVolume, LowAlarmIntervalMs),
-                new VisualAlarm("Ingen aktiv alarm")
-            })
+        public AlarmController() : this(new IAlarm[]
         {
-        }
+        new AuditiveAlarm(),
+        new VisualAlarm("Ingen aktiv alarm")
+        })
+        { }      
 
         public AlarmController(IEnumerable<IAlarm> alarms)
         {
