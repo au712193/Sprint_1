@@ -12,7 +12,6 @@ namespace PresentationLayer.ViewModel
     public class MainViewModel : IObserver, INotifyPropertyChanged
     {
         private readonly Dictionary<int, MonitoringSession> _sessionsByRoom = new();
-
         private CancellationTokenSource? _alarmLoopCts;
         private IAudioPlayer? _alarmPlayer;
         private IAudioPlayer? _lowAlarmPlayer;
@@ -39,7 +38,6 @@ namespace PresentationLayer.ViewModel
                 OnPropertyChanged();
             }
         }
-
 
         private void HandleAlarm(int roomNumber, IAlarm alarm)
         {

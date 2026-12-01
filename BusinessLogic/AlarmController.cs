@@ -16,12 +16,10 @@ namespace BusinessLogic
         private const double HeartRateRecoveryFactor = 1.15;
         private const double SampleRateHz = 200.0;
         private const double AlarmDelaySeconds = 1.0;
-
         private const int LowAlarmVolume = 90;
         private const int LowAlarmIntervalMs = 20000;
         private const int MediumAlarmVolume = 90;
         private const int MediumAlarmIntervalMs = 10000;
-
         private readonly object _lock = new();
         private readonly List<IAlarm> _alarms;
         private readonly long _requiredDeviationSamples;
@@ -47,18 +45,14 @@ namespace BusinessLogic
         public bool IsHeartRateThresholdExceeded => CurrentHeartRate > 0 && CurrentHeartRate >= HeartRateThreshold;
 
         public AlarmController()
-            : this(new IAlarm[]
-            {
-                new AuditiveAlarm("Ingen aktiv alarm", LowAlarmVolume, LowAlarmIntervalMs),
-                new VisualAlarm("Ingen aktiv alarm")
-            })
-        {
-        }
-
-        public AlarmController(IEnumerable<IAlarm> alarms)
         {
             _requiredDeviationSamples = (long)(SampleRateHz * AlarmDelaySeconds);
-            _alarms = alarms?.ToList() ?? new List<IAlarm>();
+
+            _alarms = new List<IAlarm>
+            {
+                new AuditiveAlarm("Ingen aktiv alarm", LowAlarmVolume, LowAlarmIntervalMs),
+                new VisualAlarm("Ingen aktiv alarm") };
+            }
         }
 
         public void SetReferenceBaseline(double referenceRmssdMs, double referenceHeartRateBpm)
