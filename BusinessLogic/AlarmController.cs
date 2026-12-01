@@ -39,12 +39,7 @@ namespace BusinessLogic
         public bool IsPrvThresholdExceeded => CurrentPRV > 0 && CurrentPRV < RmssdThreshold;
         public bool IsHeartRateThresholdExceeded => CurrentHeartRate > 0 && CurrentHeartRate >= HeartRateThreshold;
 
-        public AlarmController()
-            : this(new IAlarm[]
-            {
-                new AuditiveAlarm(),
-                new VisualAlarm("Ingen aktiv alarm")
-            })
+        public AlarmController() : this(new IAlarm[] { new AuditiveAlarm(), new VisualAlarm() })
         {
         }
 
@@ -192,15 +187,11 @@ namespace BusinessLogic
 
         private void TriggerAlarm()
         {
-            string message = CurrentPriority == AlarmPriority.Medium
-                ? "Både RMSSD og puls overskrider grænserne"
-                : (IsPrvThresholdExceeded ? "RMSSD er under alarmgrænsen" : "Pulsen er over alarmgrænsen");
-
-            Debug.WriteLine($"[ALARM UDLØST] Priority={CurrentPriority} | PRV={CurrentPRV:F1}/{RmssdThreshold:F1} | Puls={CurrentHeartRate:F1}/{HeartRateThreshold:F1}");
+            Debug.WriteLine($"[ALARM UDLØST] Priority={CurrentPriority} | PRV={CurrentPRV:F1} | Puls={CurrentHeartRate:F1}");
 
             foreach (IAlarm alarm in _alarms)
             {
-                alarm.Send(CurrentPriority, message);
+                alarm.Send(CurrentPriority); // Sender kun prioriteten afsted nu
                 AlarmTriggered?.Invoke(alarm);
             }
         }

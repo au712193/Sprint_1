@@ -78,7 +78,6 @@ namespace BusinessLogic
             MonitoringData data = new MonitoringData
             {
                 RoomNumber = RoomNumber,
-                Status = GetCurrentStatus(),
                 PrvMs = _prvAnalysis.CurrentPRV,
                 HeartRateBpm = _prvAnalysis.CurrentHeartRate,
                 Priority = _alarmController.CurrentPriority,
@@ -127,24 +126,5 @@ namespace BusinessLogic
             Notify();
         }
 
-        private string GetCurrentStatus()
-        {
-            if (_alarmController.CurrentPriority == AlarmController.AlarmPriority.Medium)
-            {
-                return "MediumAlarm";
-            }
-
-            if (_alarmController.CurrentPriority == AlarmController.AlarmPriority.Low)
-            {
-                return "LowAlarm";
-            }
-
-            if (_alarmController.IsSnoozed)
-            {
-                return "Snoozed";
-            }
-
-            return "Normal";
-        }
     }
 }
