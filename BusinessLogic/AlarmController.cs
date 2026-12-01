@@ -9,7 +9,6 @@ namespace BusinessLogic
     {
         public enum AlarmPriority { None, Low, Medium }
         private enum AlarmState { WaitingForReference, Monitoring, AlarmActive, Snoozed }
-
         private const double RmssdThresholdFactor = 0.60;
         private const double RmssdRecoveryFactor = 1.15;
         private const double HeartRateAlarmFactor = 1.20;
