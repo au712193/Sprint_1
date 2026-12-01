@@ -198,7 +198,7 @@ namespace PresentationLayer.ViewModel
                     return Color.FromArgb(_isBlinkOn ? "#F5C400" : "#FDE68A");
 
                 if (HasAlarm && AlarmPriority == AlarmPriority.Low)
-                    return Color.FromArgb(_isBlinkOn ? "#00A6B2" : "#7AD3DA");
+                    return Color.FromArgb("#00A6B2"); // Konstant blå
 
                 return Color.FromArgb(IsSnoozed ? "#E5B94F" : "#E5E7EB");
             }
@@ -238,7 +238,7 @@ namespace PresentationLayer.ViewModel
                 if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
                     if (IsAcknowledged) return Color.FromArgb("#D7F2F4");
-                    return Color.FromArgb(_isBlinkOn ? "#B8E7EA" : "#EAF8F9");
+                    return Color.FromArgb("#B8E7EA"); // Konstant lyseblå
                 }
 
                 return IsSnoozed ? Color.FromArgb("#FFF9E6") : Colors.White;
@@ -314,7 +314,8 @@ namespace PresentationLayer.ViewModel
 
         private void UpdateBlinkingState()
         {
-            bool shouldBlink = HasAlarm && !IsAcknowledged;
+            // Blink kun hvis det er en aktiv, ukvitteret Medium alarm
+            bool shouldBlink = HasAlarm && !IsAcknowledged && AlarmPriority == AlarmPriority.Medium;
 
             if (shouldBlink && _blinkCts == null)
             {

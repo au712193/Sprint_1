@@ -44,14 +44,18 @@ namespace BusinessLogic
         public bool IsHeartRateThresholdExceeded => CurrentHeartRate > 0 && CurrentHeartRate >= HeartRateThreshold;
 
         public AlarmController()
-        {
-            _requiredDeviationSamples = (long)(SampleRateHz * AlarmDelaySeconds);
-
-            _alarms = new List<IAlarm>
+            : this(new IAlarm[]
             {
                 new AuditiveAlarm("Ingen aktiv alarm", LowAlarmVolume, LowAlarmIntervalMs),
-                new VisualAlarm("Ingen aktiv alarm") };
-            }
+                new VisualAlarm("Ingen aktiv alarm")
+            })
+        {
+        }
+
+        public AlarmController(IEnumerable<IAlarm> alarms)
+        {
+            _requiredDeviationSamples = (long)(SampleRateHz * AlarmDelaySeconds);
+            _alarms = alarms?.ToList() ?? new List<IAlarm>();
         }
 
         public void SetReferenceBaseline(double referenceRmssdMs, double referenceHeartRateBpm)
