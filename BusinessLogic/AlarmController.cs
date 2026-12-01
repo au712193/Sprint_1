@@ -14,23 +14,19 @@ namespace BusinessLogic
         private const double HeartRateAlarmFactor = 1.20;
         private const double HeartRateRecoveryFactor = 1.15;
         private const double SampleRateHz = 200.0;
-        private const double AlarmDelaySeconds = 1.0;
+        private const double AlarmDelaySeconds = 30.0;
         private readonly object _lock = new();
         private readonly List<IAlarm> _alarms;
         private readonly long _requiredDeviationSamples;
-
         private AlarmState _state = AlarmState.WaitingForReference;
         private long? _prvDeviationStartSample;
         private long? _heartRateDeviationStartSample;
-
         public event Action<IAlarm>? AlarmTriggered;
-
         public AlarmPriority CurrentPriority { get; private set; } = AlarmPriority.None;
         public double BaselineRMSSD { get; private set; }
         public double BaselineHeartRate { get; private set; }
         public double CurrentPRV { get; private set; }
         public double CurrentHeartRate { get; private set; }
-
         public double RmssdThreshold => BaselineRMSSD * RmssdThresholdFactor;
         public double RmssdRecoveryThreshold => RmssdThreshold * RmssdRecoveryFactor;
         public double HeartRateThreshold => BaselineHeartRate * HeartRateAlarmFactor;
