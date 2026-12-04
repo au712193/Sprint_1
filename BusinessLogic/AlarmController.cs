@@ -9,31 +9,38 @@ namespace BusinessLogic
     {
         public enum AlarmPriority { None, Low, Medium }
         private enum AlarmState { WaitingForReference, Monitoring, AlarmActive, Snoozed }
+
         private const double RmssdThresholdFactor = 0.60;
         private const double RmssdRecoveryFactor = 1.15;
         private const double HeartRateAlarmFactor = 1.20;
         private const double HeartRateRecoveryFactor = 1.15;
         private const double SampleRateHz = 200.0;
         private const double AlarmDelaySeconds = 30.0;
+
         private readonly object _lock = new();
         private readonly List<IAlarm> _alarms;
         private readonly long _requiredDeviationSamples;
+
         private AlarmState _state = AlarmState.WaitingForReference;
         private long? _prvDeviationStartSample;
         private long? _heartRateDeviationStartSample;
+
+        private double _baselineRmssd;
+        private double _baselineHeartRate;
+        private double _currentPrv;
+        private double _currentHeartRate;
+
         public event Action<IAlarm>? AlarmTriggered;
+
         public AlarmPriority CurrentPriority { get; private set; } = AlarmPriority.None;
-        public double BaselineRMSSD { get; private set; }
-        public double BaselineHeartRate { get; private set; }
-        public double CurrentPRV { get; private set; }
-        public double CurrentHeartRate { get; private set; }
-        public double RmssdThreshold => BaselineRMSSD * RmssdThresholdFactor;
-        public double RmssdRecoveryThreshold => RmssdThreshold * RmssdRecoveryFactor;
-        public double HeartRateThreshold => BaselineHeartRate * HeartRateAlarmFactor;
-        public double HeartRateRecoveryThreshold => BaselineHeartRate * HeartRateRecoveryFactor;
         public bool IsSnoozed => _state == AlarmState.Snoozed;
-        public bool IsPrvThresholdExceeded => CurrentPRV > 0 && CurrentPRV < RmssdThreshold;
-        public bool IsHeartRateThresholdExceeded => CurrentHeartRate > 0 && CurrentHeartRate >= HeartRateThreshold;
+
+        private double RmssdThreshold => _baselineRmssd * RmssdThresholdFactor;
+        private double RmssdRecoveryThreshold => RmssdThreshold * RmssdRecoveryFactor;
+        private double HeartRateThreshold => _baselineHeartRate * HeartRateAlarmFactor;
+        private double HeartRateRecoveryThreshold => _baselineHeartRate * HeartRateRecoveryFactor;
+        private bool IsPrvThresholdExceeded => _currentPrv > 0 && _currentPrv < RmssdThreshold;
+        private bool IsHeartRateThresholdExceeded => _currentHeartRate > 0 && _currentHeartRate >= HeartRateThreshold;
 
         public AlarmController() : this(new IAlarm[] { new AuditiveAlarm(), new VisualAlarm() })
         {
@@ -49,10 +56,10 @@ namespace BusinessLogic
         {
             lock (_lock)
             {
-                BaselineRMSSD = referenceRmssdMs;
-                BaselineHeartRate = referenceHeartRateBpm;
+                _baselineRmssd = referenceRmssdMs;
+                _baselineHeartRate = referenceHeartRateBpm;
 
-                if (BaselineRMSSD > 0 && BaselineHeartRate > 0)
+                if (_baselineRmssd > 0 && _baselineHeartRate > 0)
                 {
                     _state = AlarmState.Monitoring;
                 }
@@ -63,8 +70,8 @@ namespace BusinessLogic
         {
             lock (_lock)
             {
-                CurrentPRV = currentPrv;
-                CurrentHeartRate = currentHeartRate;
+                _currentPrv = currentPrv;
+                _currentHeartRate = currentHeartRate;
 
                 switch (_state)
                 {
@@ -107,7 +114,7 @@ namespace BusinessLogic
 
         private void EvaluateMonitoringState(long currentSample)
         {
-            if (CurrentPRV <= 0 || CurrentHeartRate <= 0)
+            if (_currentPrv <= 0 || _currentHeartRate <= 0)
             {
                 return;
             }
@@ -169,10 +176,10 @@ namespace BusinessLogic
         }
 
         private bool HasRecovered() =>
-            CurrentPRV > 0 &&
-            CurrentPRV >= RmssdRecoveryThreshold &&
-            CurrentHeartRate > 0 &&
-            CurrentHeartRate <= HeartRateRecoveryThreshold;
+            _currentPrv > 0 &&
+            _currentPrv >= RmssdRecoveryThreshold &&
+            _currentHeartRate > 0 &&
+            _currentHeartRate <= HeartRateRecoveryThreshold;
 
         private void ClearTimersAndPriority()
         {
@@ -183,11 +190,11 @@ namespace BusinessLogic
 
         private void TriggerAlarm()
         {
-            Debug.WriteLine($"[ALARM UDLØST] Priority={CurrentPriority} | PRV={CurrentPRV:F1} | Puls={CurrentHeartRate:F1}");
+            Debug.WriteLine($"[ALARM UDLØST] Priority={CurrentPriority} | PRV={_currentPrv:F1} | Puls={_currentHeartRate:F1}");
 
             foreach (IAlarm alarm in _alarms)
             {
-                alarm.Send(CurrentPriority); // Sender kun prioriteten afsted nu
+                alarm.Send(CurrentPriority);
                 AlarmTriggered?.Invoke(alarm);
             }
         }

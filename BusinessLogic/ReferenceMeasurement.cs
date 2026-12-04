@@ -1,76 +1,86 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace BusinessLogic
 {
     public class ReferenceMeasurement
     {
-        private const double MinIntervalMs = 400.0;   // samme grænser som PRVAnalysis
-        private const double MaxIntervalMs = 1500.0; 
-        private readonly long _warmupSamples;     // samples der ignoreres i starten
-        private readonly long _durationSamples;   // samples der optages
-        private readonly double _samplePeriodMs;  // tid mellem samples i ms
-        private readonly List<long> _peakSamples = new(); //Liste med Peaks i samples
-        private long? _firstSample; 
+        private const double MinIntervalMs = 400.0;
+        private const double MaxIntervalMs = 1500.0;
+        private const double SampleRateHz = 200.0;
+
+        private readonly long _warmupSamples;
+        private readonly long _durationSamples;
+        private readonly double _samplePeriodMs;
+        private readonly List<long> _peakSamples = new();
+
+        private long? _firstSample;
+
         public bool IsRecording { get; private set; }
         public bool IsCompleted { get; private set; }
         public double RmssdMs { get; private set; }
-        private const double SampleRateHz = 200;
-        public double HeartRateBpm { get; private set; } // Kaldes når optagelsen er færdig - giver reference-RMSSD i ms
-        public event Action<ReferenceResult>? ReferenceCompleted;
+        public double HeartRateBpm { get; private set; }
 
-        public ReferenceMeasurement(
-            double warmupSeconds = 5,
-            double durationSeconds = 60)
+        public event Action<double, double>? ReferenceCompleted;
+
+        public ReferenceMeasurement(double warmupSeconds = 5, double durationSeconds = 60)
         {
-            _samplePeriodMs = 1000.0 / SampleRateHz;                      // 5 ms ved 200 Hz
-            _warmupSamples = (long)(warmupSeconds * SampleRateHz);        // 1000 ved 200 Hz
-            _durationSamples = (long)(durationSeconds * SampleRateHz);    // 12000 ved 200 Hz
+            _samplePeriodMs = 1000.0 / SampleRateHz;
+            _warmupSamples = (long)(warmupSeconds * SampleRateHz);
+            _durationSamples = (long)(durationSeconds * SampleRateHz);
         }
 
         public void Start()
         {
-            _peakSamples.Clear(); //Clearer listen med Peaks.
-            _firstSample = null; 
+            _peakSamples.Clear();
+            _firstSample = null;
             RmssdMs = 0;
             HeartRateBpm = 0;
             IsCompleted = false;
             IsRecording = true;
         }
 
-        // Kaldes for HVER sample. peakSample er null, hvis der ikke blev fundet et peak.
         public void AddSample(long sample, long? peakSample)
         {
-            if (!IsRecording) //Hvis der ikke optages samples, retunerer den ingenting.
+            if (!IsRecording)
+            {
                 return;
+            }
 
-            if (_firstSample == null) //Hvis første sample ikke er sat endnu, sættes den nu.
+            if (_firstSample == null)
+            {
                 _firstSample = sample;
+            }
 
-            long recordStart = _firstSample.Value + _warmupSamples; //recordStart begyndes efter warmup perioden.
-            long recordEnd = recordStart + _durationSamples; //recordEnd sluttes når de 12000 samples (60 sek) er færdige. 
+            long recordStart = _firstSample.Value + _warmupSamples;
+            long recordEnd = recordStart + _durationSamples;
 
-            if (peakSample.HasValue && peakSample.Value >= recordStart) // Gem peaks efter opvarmningsperioden
+            if (peakSample.HasValue && peakSample.Value >= recordStart)
+            {
                 _peakSamples.Add(peakSample.Value);
+            }
 
-            if (sample >= recordEnd) // Stop målingen når tiden er gået
+            if (sample >= recordEnd)
+            {
                 Finish();
+            }
         }
 
         private List<double> GetValidIntervalsMs()
         {
-            var intervals = new List<double>(); //Opretter tom liste til at gemme intervallerne
+            var intervals = new List<double>();
 
-            for (int i = 1; i < _peakSamples.Count; i++) //For hvert peaksample skal dette loop køres.  
+            for (int i = 1; i < _peakSamples.Count; i++)
             {
-                double ms = (_peakSamples[i] - _peakSamples[i - 1]) * _samplePeriodMs; //
+                double ms = (_peakSamples[i] - _peakSamples[i - 1]) * _samplePeriodMs;
 
-                if (ms >= MinIntervalMs && ms <= MaxIntervalMs)   //Smider urealistiske afstande væk
-                    intervals.Add(ms); //Tilføjer peak to peak værdierne til listen. 
+                if (ms >= MinIntervalMs && ms <= MaxIntervalMs)
+                {
+                    intervals.Add(ms);
+                }
             }
 
-            return intervals; //Retunerer listen intervals. 
+            return intervals;
         }
 
         private void Finish()
@@ -81,16 +91,9 @@ namespace BusinessLogic
 
             RmssdMs = PRVAnalysis.CalculatePRV(validIntervals);
             HeartRateBpm = PRVAnalysis.CalculateHeartRate(validIntervals);
-
             IsCompleted = true;
 
-            ReferenceResult result = new ReferenceResult
-            {
-                RmssdMs = RmssdMs,
-                HeartRateBpm = HeartRateBpm
-            };
-
-            ReferenceCompleted?.Invoke(result);
+            ReferenceCompleted?.Invoke(RmssdMs, HeartRateBpm);
         }
     }
 }

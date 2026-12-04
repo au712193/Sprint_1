@@ -8,9 +8,11 @@ namespace BusinessLogic
     {
         private const double SampleRateHz = 200.0;
         private const int MaximumIntervalCount = 30;
+
         private readonly object _lock = new();
         private readonly Queue<double> _ppIntervalsMs = new();
         private readonly double _samplePeriodMs;
+
         private long? _lastPeakSample;
 
         public double CurrentPRV { get; private set; }
@@ -68,7 +70,7 @@ namespace BusinessLogic
                 double median = sortedIntervals[sortedIntervals.Count / 2];
                 double relativeDifference = Math.Abs(ppMs - median) / median;
 
-                if (relativeDifference > 0.50)
+                if (relativeDifference > 0.30)
                 {
                     return false;
                 }

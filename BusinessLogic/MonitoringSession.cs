@@ -16,7 +16,7 @@ namespace BusinessLogic
 
         public event Action<bool>? ConnectionChanged;
         public event Action<IAlarm>? AlarmTriggered;
-        public event Action<int, ReferenceResult>? ReferenceCompleted;
+        public event Action<int, double, double>? ReferenceCompleted;
 
         public int RoomNumber { get; }
 
@@ -38,10 +38,10 @@ namespace BusinessLogic
             _socketServer.DataReceived += HandleIncomingData;
             _socketServer.StatusChanged += HandleSocketStatusChanged;
 
-            _referenceMeasurement.ReferenceCompleted += result =>
+            _referenceMeasurement.ReferenceCompleted += (rmssdMs, heartRateBpm) =>
             {
-                _alarmController.SetReferenceBaseline(result.RmssdMs, result.HeartRateBpm);
-                ReferenceCompleted?.Invoke(RoomNumber, result);
+                _alarmController.SetReferenceBaseline(rmssdMs, heartRateBpm);
+                ReferenceCompleted?.Invoke(RoomNumber, rmssdMs, heartRateBpm);
             };
 
             _alarmController.AlarmTriggered += alarm =>
@@ -125,6 +125,5 @@ namespace BusinessLogic
             _alarmController.ResetAlarm();
             Notify();
         }
-
     }
 }

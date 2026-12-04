@@ -11,13 +11,17 @@ namespace PresentationLayer.ViewModel
 {
     public class MainViewModel : IObserver, INotifyPropertyChanged
     {
+        private const int LowAlarmVolume = 90;
+        private const int LowAlarmIntervalMs = 20000;
+        private const int MediumAlarmVolume = 90;
+        private const int MediumAlarmIntervalMs = 10000;
+
         private readonly Dictionary<int, MonitoringSession> _sessionsByRoom = new();
         private CancellationTokenSource? _alarmLoopCts;
         private IAudioPlayer? _alarmPlayer;
         private IAudioPlayer? _lowAlarmPlayer;
         private IAudioPlayer? _mediumAlarmPlayer;
         private string? _activeAlarmFile;
-        private readonly IAlarmUiHandler _alarmUiHandler = new AlarmUiHandler();
         private string _departmentName = "Afsnit: ETA Psyk";
         private string _loggedInUser = "Gruppe Eta";
 
@@ -36,18 +40,6 @@ namespace PresentationLayer.ViewModel
                 if (_departmentName == value) return;
                 _departmentName = value;
                 OnPropertyChanged();
-            }
-        }
-
-        private void HandleAlarm(int roomNumber, IAlarm alarm)
-        {
-            if (alarm is VisualAlarm)
-            {
-                _alarmUiHandler.ApplyVisualAlarm(this, roomNumber, alarm);
-            }
-            else if (alarm is AuditiveAlarm)
-            {
-                _alarmUiHandler.ApplyAuditiveAlarm(this, roomNumber, alarm);
             }
         }
 
@@ -119,11 +111,11 @@ namespace PresentationLayer.ViewModel
                 MainThread.BeginInvokeOnMainThread(() => HandleAlarm(roomNumber, alarm));
             };
 
-            session.ReferenceCompleted += (targetRoomNumber, result) =>
+            session.ReferenceCompleted += (targetRoomNumber, rmssdMs, heartRateBpm) =>
             {
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    FindRoom(targetRoomNumber)?.SetReferenceValues(result.RmssdMs, result.HeartRateBpm);
+                    FindRoom(targetRoomNumber)?.SetReferenceValues(rmssdMs, heartRateBpm);
                 });
             };
         }
@@ -140,10 +132,50 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        internal PatientRoomViewModel? FindRoom(int roomNumber) =>
+        private void HandleAlarm(int roomNumber, IAlarm alarm)
+        {
+            if (alarm is VisualAlarm)
+            {
+                PatientRoomViewModel? room = FindRoom(roomNumber);
+                if (room is null) return;
+
+                if (!alarm.IsActive)
+                {
+                    room.HasAlarm = false;
+                    room.AlarmPriority = AlarmPriority.None;
+                    SortRoomsList();
+                    return;
+                }
+
+                room.AlarmPriority = alarm.Priority;
+                room.HasAlarm = true;
+                room.IsAcknowledged = false;
+                room.IsSnoozed = false;
+                SortRoomsList();
+            }
+            else if (alarm is AuditiveAlarm)
+            {
+                if (!alarm.IsActive)
+                {
+                    StopSoundIfNoUnacknowledgedAlarms();
+                    return;
+                }
+
+                if (alarm.Priority == AlarmPriority.Medium)
+                {
+                    PlayAlarmSound("MediumPriorityAlarm.wav", MediumAlarmVolume, MediumAlarmIntervalMs);
+                }
+                else if (alarm.Priority == AlarmPriority.Low)
+                {
+                    PlayAlarmSound("LowPriorityAlarm.wav", LowAlarmVolume, LowAlarmIntervalMs);
+                }
+            }
+        }
+
+        private PatientRoomViewModel? FindRoom(int roomNumber) =>
             Rooms.FirstOrDefault(r => r.RoomNumber == roomNumber);
 
-        internal void SortRoomsList()
+        private void SortRoomsList()
         {
             var sorted = Rooms
                 .OrderByDescending(r => r.HasAlarm)
@@ -163,7 +195,7 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        internal void StopSoundIfNoUnacknowledgedAlarms()
+        private void StopSoundIfNoUnacknowledgedAlarms()
         {
             if (!Rooms.Any(r => r.HasAlarm && !r.IsAcknowledged))
             {
@@ -171,7 +203,7 @@ namespace PresentationLayer.ViewModel
             }
         }
 
-        internal void PlayAlarmSound(string fileName, int volume, int repeatIntervalMs)
+        private void PlayAlarmSound(string fileName, int volume, int repeatIntervalMs)
         {
             if (_alarmLoopCts != null && _activeAlarmFile == fileName)
             {

@@ -58,7 +58,10 @@ namespace DataAccess
             }
             catch (SocketException ex)
             {
-                StatusChanged?.Invoke($"Socket-fejl: {ex.Message}");
+                if (_isRunning)
+                {
+                    StatusChanged?.Invoke($"Socket-fejl: {ex.Message}");
+                }
             }
             finally
             {
@@ -91,6 +94,13 @@ namespace DataAccess
             }
             catch (IOException) { }
             catch (SocketException) { }
+        }
+
+        public void Stop()
+        {
+            _isRunning = false;
+            _clientHandler?.Close();
+            _listenerSocket?.Close();
         }
     }
 }

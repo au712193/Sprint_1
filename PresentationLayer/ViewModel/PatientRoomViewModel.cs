@@ -16,7 +16,7 @@ namespace PresentationLayer.ViewModel
         private bool _hasAlarm;
         private bool _isAcknowledged;
         private bool _isSnoozed;
-        private bool _isBlinkOn = true;
+        private bool _isBlinkOn;
         private CancellationTokenSource? _blinkCts;
         private AlarmPriority _alarmPriority = AlarmPriority.None;
         private double _referencePrv;
@@ -198,7 +198,7 @@ namespace PresentationLayer.ViewModel
                     return Color.FromArgb(_isBlinkOn ? "#F5C400" : "#FDE68A");
 
                 if (HasAlarm && AlarmPriority == AlarmPriority.Low)
-                    return Color.FromArgb("#00A6B2"); // Konstant blå
+                    return Color.FromArgb("#00A6B2");
 
                 return Color.FromArgb(IsSnoozed ? "#E5B94F" : "#E5E7EB");
             }
@@ -238,7 +238,7 @@ namespace PresentationLayer.ViewModel
                 if (HasAlarm && AlarmPriority == AlarmPriority.Low)
                 {
                     if (IsAcknowledged) return Color.FromArgb("#D7F2F4");
-                    return Color.FromArgb("#B8E7EA"); // Konstant lyseblå
+                    return Color.FromArgb("#B8E7EA");
                 }
 
                 return IsSnoozed ? Color.FromArgb("#FFF9E6") : Colors.White;
@@ -314,11 +314,11 @@ namespace PresentationLayer.ViewModel
 
         private void UpdateBlinkingState()
         {
-            // Blink kun hvis det er en aktiv, ukvitteret Medium alarm
             bool shouldBlink = HasAlarm && !IsAcknowledged && AlarmPriority == AlarmPriority.Medium;
 
             if (shouldBlink && _blinkCts == null)
             {
+                _isBlinkOn = true;
                 _blinkCts = new CancellationTokenSource();
                 _ = RunBlinkLoopAsync(_blinkCts.Token);
             }
@@ -327,7 +327,7 @@ namespace PresentationLayer.ViewModel
                 _blinkCts.Cancel();
                 _blinkCts.Dispose();
                 _blinkCts = null;
-                _isBlinkOn = true;
+                _isBlinkOn = false;
             }
         }
 
@@ -337,10 +337,10 @@ namespace PresentationLayer.ViewModel
             {
                 while (!token.IsCancellationRequested)
                 {
+                    await Task.Delay(500, token);
                     _isBlinkOn = !_isBlinkOn;
                     OnPropertyChanged(nameof(AlarmBackgroundColor));
                     OnPropertyChanged(nameof(RowBackgroundColor));
-                    await Task.Delay(500, token);
                 }
             }
             catch (TaskCanceledException) { }
