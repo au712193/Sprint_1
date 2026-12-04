@@ -9,7 +9,7 @@ namespace BusinessLogic
         public int RoomNumber { get; set; }
         public double PrvMs { get; set; }
         public double HeartRateBpm { get; set; }
-        public AlarmController.AlarmPriority Priority {  get; set; }
+        public AlarmController.AlarmPriority Priority { get; set; }
         public bool IsSnoozed { get; set; }
     }
 }

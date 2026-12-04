@@ -120,15 +120,16 @@ namespace PresentationLayer.ViewModel
             };
         }
 
-        public void Update(MonitoringData data)
+        public void Update(int roomNumber, double prvMs, double heartRateBpm, AlarmPriority priority, bool isSnoozed)
         {
             if (MainThread.IsMainThread)
             {
-                SetValues(data);
+                SetValues(roomNumber, prvMs, heartRateBpm, priority, isSnoozed);
             }
             else
             {
-                MainThread.BeginInvokeOnMainThread(() => SetValues(data));
+                MainThread.BeginInvokeOnMainThread(() =>
+                    SetValues(roomNumber, prvMs, heartRateBpm, priority, isSnoozed));
             }
         }
 
@@ -216,22 +217,22 @@ namespace PresentationLayer.ViewModel
             _ = StartAlarmLoopAsync(fileName, volume, repeatIntervalMs, _alarmLoopCts.Token);
         }
 
-        private void SetValues(MonitoringData data)
+        private void SetValues(int roomNumber, double prvMs, double heartRateBpm, AlarmPriority priority, bool isSnoozed)
         {
-            PatientRoomViewModel? room = FindRoom(data.RoomNumber);
+            PatientRoomViewModel? room = FindRoom(roomNumber);
             if (room is null) return;
 
             bool sortNeeded =
-                room.AlarmPriority != data.Priority ||
-                room.IsSnoozed != data.IsSnoozed ||
-                (data.Priority == AlarmPriority.None && room.HasAlarm);
+                room.AlarmPriority != priority ||
+                room.IsSnoozed != isSnoozed ||
+                (priority == AlarmPriority.None && room.HasAlarm);
 
-            room.CurrentPrv = data.PrvMs;
-            room.CurrentHeartRate = data.HeartRateBpm;
-            room.AlarmPriority = data.Priority;
-            room.IsSnoozed = data.IsSnoozed;
+            room.CurrentPrv = prvMs;
+            room.CurrentHeartRate = heartRateBpm;
+            room.AlarmPriority = priority;
+            room.IsSnoozed = isSnoozed;
 
-            if (data.Priority == AlarmPriority.None)
+            if (priority == AlarmPriority.None)
             {
                 room.HasAlarm = false;
             }

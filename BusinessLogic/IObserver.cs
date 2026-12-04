@@ -6,6 +6,11 @@ namespace BusinessLogic
 {
     public interface IObserver
     {
-        void Update(MonitoringData data);
+        void Update(
+            int roomNumber,
+            double prvMs,
+            double heartRateBpm,
+            AlarmController.AlarmPriority priority,
+            bool isSnoozed);
     }
 }

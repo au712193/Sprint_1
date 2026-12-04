@@ -75,20 +75,16 @@ namespace BusinessLogic
 
         private void Notify()
         {
-            MonitoringData data = new MonitoringData
-            {
-                RoomNumber = RoomNumber,
-                PrvMs = _prvAnalysis.CurrentPRV,
-                HeartRateBpm = _prvAnalysis.CurrentHeartRate,
-                Priority = _alarmController.CurrentPriority,
-                IsSnoozed = _alarmController.IsSnoozed
-            };
-
             lock (_observerLock)
             {
                 foreach (IObserver observer in _observers)
                 {
-                    observer.Update(data);
+                    observer.Update(
+                        RoomNumber,
+                        _prvAnalysis.CurrentPRV,
+                        _prvAnalysis.CurrentHeartRate,
+                        _alarmController.CurrentPriority,
+                        _alarmController.IsSnoozed);
                 }
             }
         }
