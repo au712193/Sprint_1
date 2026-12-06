@@ -323,18 +323,8 @@ namespace PresentationLayer.ViewModel
             _alarmLoopCts?.Dispose();
             _alarmLoopCts = null;
 
-            if (_alarmPlayer != null)
-            {
-                _alarmPlayer.Stop();
-                _alarmPlayer.Dispose();
-                _alarmPlayer = null;
-            }
-
-            _lowAlarmPlayer?.Dispose();
-            _lowAlarmPlayer = null;
-
-            _mediumAlarmPlayer?.Dispose();
-            _mediumAlarmPlayer = null;
+            _alarmPlayer?.Dispose();
+            _alarmPlayer = null;
         }
 
         private void UpdateDeviceCounts()
