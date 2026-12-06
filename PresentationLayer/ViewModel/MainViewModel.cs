@@ -298,12 +298,15 @@ namespace PresentationLayer.ViewModel
         {
             try
             {
-                IAudioPlayer? player = await GetOrCreatePlayerAsync(fileName);
-                if (player == null) return;
+                _alarmPlayer?.Dispose();
+                _alarmPlayer = null;
 
-                _alarmPlayer = player;
-                _alarmPlayer.Stop();
-                _alarmPlayer.Seek(0);
+                using Stream assetStream = await FileSystem.OpenAppPackageFileAsync(fileName);
+                var stream = new MemoryStream();
+                await assetStream.CopyToAsync(stream);
+                stream.Position = 0;
+
+                _alarmPlayer = AudioManager.Current.CreatePlayer(stream);
                 _alarmPlayer.Volume = Math.Clamp(volume / 100.0, 0.0, 1.0);
                 _alarmPlayer.Play();
             }
@@ -323,8 +326,15 @@ namespace PresentationLayer.ViewModel
             if (_alarmPlayer != null)
             {
                 _alarmPlayer.Stop();
+                _alarmPlayer.Dispose();
                 _alarmPlayer = null;
             }
+
+            _lowAlarmPlayer?.Dispose();
+            _lowAlarmPlayer = null;
+
+            _mediumAlarmPlayer?.Dispose();
+            _mediumAlarmPlayer = null;
         }
 
         private void UpdateDeviceCounts()
