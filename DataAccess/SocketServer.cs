@@ -95,12 +95,5 @@ namespace DataAccess
             catch (IOException) { }
             catch (SocketException) { }
         }
-
-        public void Stop()
-        {
-            _isRunning = false;
-            _clientHandler?.Close();
-            _listenerSocket?.Close();
-        }
     }
 }
